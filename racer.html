@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Road Rush 2D</title>
+<style>
+  :root { --bg:#0d0f16; --card:#171b27; --line:#262c3d; --text:#eef1f7; --muted:#8b94a8; --accent:#6c7cff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; gap:12px;
+    padding:14px 12px 24px; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none; user-select:none;
+  }
+  h1 { font-size:18px; letter-spacing:.5px; }
+  h1 span { color:var(--accent); }
+  .wrap { width:max(240px, min(calc(100vw - 24px), calc((100svh - 250px) * .5625), 400px)); }
+
+  .hud { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 10px; text-align:center; }
+  .stat small { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .stat b { font-size:22px; font-variant-numeric:tabular-nums; }
+  .stat.main b { color:var(--accent); font-size:26px; }
+
+  .stage { position:relative; border-radius:18px; overflow:hidden; border:1px solid var(--line); box-shadow:0 18px 50px rgba(0,0,0,.45); }
+  canvas { display:block; width:100%; height:auto; aspect-ratio:9/16; touch-action:manipulation; }
+  .overlay {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; text-align:center; padding:20px; background:rgba(8,10,20,.72); backdrop-filter:blur(3px);
+  }
+  .overlay.hidden { display:none; }
+  .overlay h2 { font-size:28px; }
+  .overlay p { color:var(--muted); font-size:14px; line-height:1.5; }
+  button { border:0; cursor:pointer; font:inherit; color:var(--text); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .play { background:var(--accent); color:#fff; font-weight:600; padding:12px 30px; border-radius:14px; font-size:16px; margin-top:6px; }
+  .play:active { transform:scale(.96); }
+
+  .panel { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; display:grid; gap:12px; }
+  .row-title { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:6px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .seg button { background:#222839; padding:9px 4px; border-radius:10px; font-size:14px; border:2px solid transparent; }
+  .seg button.active { border-color:var(--accent); background:#2a3150; }
+  .swatches { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .swatch { width:30px; height:30px; border-radius:50%; border:3px solid transparent; box-shadow:0 0 0 1px var(--line); }
+  .swatch.active { border-color:#fff; }
+  input[type=color] { width:34px; height:30px; border:0; padding:0; background:none; cursor:pointer; }
+  .hint { font-size:12px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+  <h1>ROAD <span>RUSH</span> 2D</h1>
+
+  <div class="wrap">
+    <div class="hud">
+      <div class="stat main"><small>Объехано</small><b id="score">0</b></div>
+      <div class="stat"><small>Рекорд</small><b id="best">0</b></div>
+      <div class="stat"><small>Км/ч</small><b id="speed">0</b></div>
+    </div>
+
+    <div class="stage">
+      <canvas id="game" aria-label="Игровое поле"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">Road Rush</h2>
+        <p id="ovText">Объезжай встречные объекты по трём полосам.<br>← → или A D, на телефоне — касание левой или правой половины.</p>
+        <button class="play" id="ovBtn" type="button">Старт</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div>
+        <div class="row-title">Карта</div>
+        <div class="seg" id="themes">
+          <button type="button" data-theme="space">🚀 Космос</button>
+          <button type="button" data-theme="desert">🏜️ Пустыня</button>
+          <button type="button" data-theme="vice">🌴 Vice City</button>
+        </div>
+      </div>
+      <div>
+        <div class="row-title">Цвет машины</div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:10px">P / Пробел — пауза · Enter — старт</p>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+  const W = 360, H = 640, ROAD_L = 60, ROAD_R = 300, LANE_W = 80, TAU = Math.PI * 2;
+  const cv = document.getElementById('game');
+  const c = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const laneX = i => ROAD_L + LANE_W * (i + .5);
+
+  function fit() {
+    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    c.setTransform(d, 0, 0, d, 0, 0);
+  }
+  fit();
+
+  function load(key, fallback) {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+  }
+  function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+
+  /* ---------- рисование ---------- */
+  function rr(x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  // машина, вид сверху; down = едет вниз (фарами к игроку)
+  function car(x, y, w, h, color, down, o = {}) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((down ? Math.PI : 0) + (o.rot || 0));
+    c.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2 + 3, -h / 2 + 5, w, h, 9); c.fill();
+    c.fillStyle = '#0b0b0f';
+    for (const s of [-1, 1]) for (const yy of [-h * .27, h * .27]) { rr(s * w / 2 - 3, yy - h * .1, 6, h * .2, 2); c.fill(); }
+    if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = 16; }
+    c.fillStyle = color; rr(-w / 2, -h / 2, w, h, 10); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(-3, -h / 2 + 4, 6, h - 8);
+    c.fillStyle = '#10202c'; rr(-w / 2 + 5, -h * .24, w - 10, h * .15, 4); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.3)'; rr(-w / 2 + 5, -h * .08, w - 10, h * .24, 4); c.fill();
+    c.fillStyle = '#10202c'; rr(-w / 2 + 6, h * .18, w - 12, h * .11, 3); c.fill();
+    c.fillStyle = '#fff6b0'; rr(-w / 2 + 3, -h / 2 + 1, 9, 5, 2); c.fill(); rr(w / 2 - 12, -h / 2 + 1, 9, 5, 2); c.fill();
+    c.fillStyle = '#ff2b3a'; rr(-w / 2 + 3, h / 2 - 6, 9, 5, 2); c.fill(); rr(w / 2 - 12, h / 2 - 6, 9, 5, 2); c.fill();
+    c.restore();
+  }
+
+  let now = 0; // секунды, для анимаций
+
+  /* ---------- объекты тем ---------- */
+  function asteroid(o) {
+    c.save(); c.translate(o.x, o.y); c.rotate(o.rot);
+    c.fillStyle = '#7d7f8c'; c.strokeStyle = '#b3b5c4'; c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU, r = o.w / 2 * (.8 + .2 * Math.sin(i * 2.7 + o.seed));
+      i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,.28)';
+    [[-9, -8, 7], [10, 5, 6], [-5, 12, 4]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); });
+    c.restore();
+  }
+  function satellite(o) {
+    c.save(); c.translate(o.x, o.y); c.rotate(Math.sin(o.seed + now) * .15);
+    c.fillStyle = '#2b6fe0'; c.fillRect(-35, -9, 22, 18); c.fillRect(13, -9, 22, 18);
+    c.strokeStyle = '#9cc4ff'; c.lineWidth = 1; c.beginPath();
+    for (let k = 1; k < 3; k++) { c.moveTo(-35 + k * 7.3, -9); c.lineTo(-35 + k * 7.3, 9); c.moveTo(13 + k * 7.3, -9); c.lineTo(13 + k * 7.3, 9); }
+    c.stroke();
+    c.fillStyle = '#c9ccd6'; rr(-13, -14, 26, 28, 4); c.fill();
+    c.fillStyle = '#e8c34a'; rr(-7, -8, 14, 16, 2); c.fill();
+    c.strokeStyle = '#c9ccd6'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -14); c.lineTo(0, -22); c.stroke();
+    c.fillStyle = '#ff4f6a'; c.beginPath(); c.arc(0, -23, 2.5, 0, TAU); c.fill();
+    c.restore();
+  }
+  function ufo(o) {
+    c.save(); c.translate(o.x, o.y);
+    c.shadowColor = '#9dff5e'; c.shadowBlur = 14;
+    c.fillStyle = '#8a8fa8'; c.beginPath(); c.ellipse(0, 4, 34, 12, 0, 0, TAU); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(120,240,255,.85)'; c.beginPath(); c.ellipse(0, -2, 16, 13, 0, Math.PI, 0); c.fill();
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = (Math.floor(now * 6) + i) % 2 ? '#ffe14a' : '#ff4f9a';
+      c.beginPath(); c.arc(-22 + i * 11, 5, 2.4, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  function boulder(o) {
+    c.save(); c.translate(o.x, o.y); c.rotate(o.rot);
+    c.fillStyle = '#8a6a45'; c.strokeStyle = '#5e4426'; c.lineWidth = 3; c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU, r = o.w / 2 * (.78 + .22 * Math.sin(i * 3.1 + o.seed));
+      i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.ellipse(-8, -8, 12, 7, -.5, 0, TAU); c.fill();
+    c.restore();
+  }
+  function cactus(o) {
+    c.save(); c.translate(o.x, o.y);
+    c.fillStyle = '#2f9e4f'; c.beginPath(); c.arc(0, 0, 21, 0, TAU); c.fill();
+    c.strokeStyle = '#1f7a3a'; c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); c.lineTo(Math.cos(a) * 21, Math.sin(a) * 21); }
+    c.stroke();
+    c.fillStyle = '#f5f5c8';
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .4; c.fillRect(Math.cos(a) * 15 - 1, Math.sin(a) * 15 - 1, 2, 2); }
+    c.fillStyle = '#ff6fa3'; c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill();
+    c.restore();
+  }
+  function buggy(o) { car(o.x, o.y, o.w, o.h, '#ff8a1f', true); }
+  function barrier(o) {
+    c.save(); c.translate(o.x, o.y);
+    c.shadowColor = '#ff4fd8'; c.shadowBlur = 14; c.fillStyle = '#fff'; rr(-35, -13, 70, 26, 5); c.fill(); c.shadowBlur = 0;
+    c.save(); rr(-35, -13, 70, 26, 5); c.clip(); c.fillStyle = '#ff2f7d';
+    for (let x = -50; x < 50; x += 18) { c.beginPath(); c.moveTo(x, 13); c.lineTo(x + 9, 13); c.lineTo(x + 22, -13); c.lineTo(x + 13, -13); c.fill(); }
+    c.restore(); c.restore();
+  }
+  function pinkCar(o) { car(o.x, o.y, o.w, o.h, '#ff4fa3', true, { glow: '#ff4fa3' }); }
+  function cyanCar(o) { car(o.x, o.y, o.w, o.h, '#19e3ff', true, { glow: '#19e3ff' }); }
+
+  /* ---------- декор обочины ---------- */
+  function spaceScen(it) {
+    if (it.k < .86) {
+      c.globalAlpha = .5 + .5 * Math.sin(now * 3 + it.seed);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(it.x, it.y, .8 + it.s * 1.8, 0, TAU); c.fill(); c.globalAlpha = 1;
+    } else {
+      const r = 10 + it.s * 12, hue = it.hue;
+      const g = c.createRadialGradient(it.x - r / 3, it.y - r / 3, 1, it.x, it.y, r);
+      g.addColorStop(0, `hsl(${hue},75%,68%)`); g.addColorStop(1, `hsl(${hue},60%,22%)`);
+      c.fillStyle = g; c.beginPath(); c.arc(it.x, it.y, r, 0, TAU); c.fill();
+      if (it.s > .5) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(it.x, it.y, r * 1.6, r * .4, -.4, 0, TAU); c.stroke(); }
+    }
+  }
+  function desertScen(it) {
+    if (it.k < .4) {
+      c.fillStyle = 'rgba(120,80,30,.45)'; c.beginPath(); c.ellipse(it.x, it.y, 2 + it.s * 3, 1.5 + it.s * 2, 0, 0, TAU); c.fill();
+    } else if (it.k < .65) {
+      const r = 7 + it.s * 5;
+      c.fillStyle = '#2f9e4f'; c.beginPath(); c.arc(it.x, it.y, r, 0, TAU); c.fill();
+      c.strokeStyle = '#1f7a3a'; c.lineWidth = 1.5; c.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; c.moveTo(it.x, it.y); c.lineTo(it.x + Math.cos(a) * r, it.y + Math.sin(a) * r); }
+      c.stroke();
+    } else if (it.k < .85) {
+      c.fillStyle = 'rgba(255,235,180,.35)'; c.beginPath(); c.ellipse(it.x, it.y, 18 + it.s * 10, 8 + it.s * 6, 0, 0, TAU); c.fill();
+    } else {
+      c.fillStyle = '#8a6a45'; c.beginPath(); c.arc(it.x, it.y, 6 + it.s * 6, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.arc(it.x - 2, it.y - 2, 3, 0, TAU); c.fill();
+    }
+  }
+  function viceScen(it) {
+    if (it.k < .55) {
+      c.save(); c.translate(it.x, it.y);
+      c.shadowColor = '#18f0a0'; c.shadowBlur = 8; c.fillStyle = '#1fd08a';
+      for (let i = 0; i < 7; i++) { c.save(); c.rotate(i / 7 * TAU + it.seed); c.beginPath(); c.ellipse(11, 0, 12, 3.5, 0, 0, TAU); c.fill(); c.restore(); }
+      c.shadowBlur = 0; c.fillStyle = '#8a4b2a'; c.beginPath(); c.arc(0, 0, 3.5, 0, TAU); c.fill();
+      c.restore();
+    } else {
+      const w = 28 + it.s * 8, h = 36 + it.s * 30, neon = it.seed > 3 ? '#ff4fd8' : '#19e3ff';
+      c.save(); c.shadowColor = neon; c.shadowBlur = 10; c.fillStyle = '#1b0d3a'; c.strokeStyle = neon; c.lineWidth = 2;
+      c.fillRect(it.x - w / 2, it.y - h / 2, w, h); c.strokeRect(it.x - w / 2, it.y - h / 2, w, h); c.restore();
+      c.fillStyle = 'rgba(255,230,120,.75)';
+      for (let yy = it.y - h / 2 + 6; yy < it.y + h / 2 - 6; yy += 10) { c.fillRect(it.x - w / 2 + 5, yy, 5, 4); c.fillRect(it.x + w / 2 - 10, yy, 5, 4); }
+    }
+  }
+
+  const THEMES = {
+    space: {
+      sky: ['#05020f', '#1a0c3a'], road: 'rgba(18,14,46,.93)', edge: '#5ee7ff', glow: '#5ee7ff', dash: 'rgba(120,230,255,.55)', grid: null,
+      scen: spaceScen, gap: [18, 55], playerGlow: '#5ee7ff',
+      obs: [{ w: 62, h: 62, m: .8, draw: asteroid, spin: 1 }, { w: 70, h: 54, m: 1, draw: satellite }, { w: 68, h: 44, m: 1.4, draw: ufo }]
+    },
+    desert: {
+      sky: ['#ebbc70', '#c98f45'], road: '#4b4743', edge: '#f2e2a0', glow: null, dash: 'rgba(240,230,190,.8)', grid: null,
+      scen: desertScen, gap: [40, 110],
+      obs: [{ w: 58, h: 50, m: .8, draw: boulder, spin: .4 }, { w: 46, h: 46, m: 1, draw: cactus }, { w: 44, h: 84, m: 1.4, draw: buggy }]
+    },
+    vice: {
+      sky: ['#2a0a4d', '#10052a'], road: '#150a2b', edge: '#ff4fd8', glow: '#ff4fd8', dash: 'rgba(90,240,255,.85)', grid: 'rgba(255,79,216,.28)',
+      scen: viceScen, gap: [60, 140], playerGlow: '#ff4fd8',
+      obs: [{ w: 70, h: 26, m: .8, draw: barrier }, { w: 44, h: 84, m: 1, draw: pinkCar }, { w: 42, h: 90, m: 1.4, draw: cyanCar }]
+    }
+  };
+
+  const COLORS = ['#e53935', '#ff9800', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#f5f5f5', '#212121'];
+
+  /* ---------- состояние ---------- */
+  let themeName = THEMES[load('rr-theme', 'space')] ? load('rr-theme', 'space') : 'space';
+  let theme = THEMES[themeName];
+  let color = load('rr-color', COLORS[0]);
+  let best = Number(load('rr-best', 0)) || 0;
+  let mode = 'ready'; // ready | playing | paused | over
+  let g;
+
+  function addScenery(y) {
+    const left = Math.random() < .5;
+    const k = Math.random();
+    let x = left ? rand(8, 52) : rand(308, 352);
+    if ((themeName === 'space' && k >= .86) || themeName === 'vice') x = (left ? 30 : 330) + rand(-6, 6);
+    g.scenery.push({ x, y, k, s: Math.random(), hue: Math.floor(rand(0, 360)), seed: rand(0, TAU) });
+  }
+  function fillScenery() {
+    g.scenery = [];
+    for (let y = -40; y < H + 40; y += rand(theme.gap[0], theme.gap[1])) addScenery(y);
+    g.sceneIn = 0;
+  }
+
+  function reset() {
+    g = {
+      time: 0, score: 0, world: 240, obstacles: [], particles: [], scenery: [],
+      spawnIn: 260, sceneIn: 0, roadOff: 0, shake: 0,
+      p: { lane: 1, x: laneX(1), y: H - 120, w: 42, h: 80, tilt: 0 }
+    };
+    fillScenery();
+  }
+
+  /* ---------- логика ---------- */
+  function spawnRow() {
+    const occupied = new Set(g.obstacles.filter(o => o.y < 260).map(o => o.lane));
+    const double = Math.random() < Math.min(.5, g.time / 140);
+    const want = double ? 2 : 1;
+    const lanes = [0, 1, 2].sort(() => Math.random() - .5);
+    let added = 0;
+    for (const lane of lanes) {
+      if (added >= want || occupied.size >= 2 || occupied.has(lane)) continue;
+      const r = Math.random();
+      const type = r < .35 ? 0 : r < .7 ? 1 : 2;
+      const def = theme.obs[type];
+      g.obstacles.push({ type, lane, x: laneX(lane), y: -40 - def.h / 2, w: def.w, h: def.h, m: def.m,
+        rot: rand(0, TAU), spin: def.spin ? rand(-1, 1) * def.spin : 0, seed: rand(0, TAU), v: 0, passed: false });
+      occupied.add(lane); added++;
+    }
+    return added > 0;
+  }
+
+  function scroll(dt, speed) {
+    g.roadOff = (g.roadOff + speed * dt) % 80;
+    for (const it of g.scenery) it.y += speed * dt;
+    g.scenery = g.scenery.filter(it => it.y < H + 60);
+    g.sceneIn -= speed * dt;
+    if (g.sceneIn <= 0) { addScenery(-40); g.sceneIn = rand(theme.gap[0], theme.gap[1]); }
+  }
+
+  function hit(o) {
+    const p = g.p;
+    return Math.abs(o.x - p.x) < (p.w * .78 + o.w * .78) / 2 && Math.abs(o.y - p.y) < (p.h * .86 + o.h * .82) / 2;
+  }
+
+  function crash() {
+    mode = 'over';
+    const p = g.p;
+    g.shake = 1;
+    for (let i = 0; i < 36; i++) {
+      const a = rand(0, TAU), s = rand(60, 320);
+      g.particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(.4, .9), t: 0, r: rand(2, 5),
+        color: ['#ff6a00', '#ffd23f', '#fff', color][i % 4] });
+    }
+    if (g.score > best) { best = g.score; save('rr-best', best); }
+    setTimeout(() => { if (mode === 'over') showOverlay('over'); }, 600);
+  }
+
+  function update(dt) {
+    if (mode === 'ready') { g.world = 160; scroll(dt, 160); }
+    if (mode === 'playing') {
+      g.time += dt;
+      g.world = Math.min(620, 240 + g.time * 6);
+      scroll(dt, g.world);
+      const p = g.p;
+      p.x += (laneX(p.lane) - p.x) * Math.min(1, dt * 14);
+      p.tilt = (laneX(p.lane) - p.x) * .006;
+
+      g.spawnIn -= g.world * dt;
+      if (g.spawnIn <= 0) g.spawnIn = spawnRow() ? Math.max(200, 360 - g.time * 2.2) : 40;
+
+      // скорости: быстрый объект не въезжает в медленный впереди
+      for (let lane = 0; lane < 3; lane++) {
+        const list = g.obstacles.filter(o => o.lane === lane).sort((a, b) => b.y - a.y);
+        list.forEach((o, i) => {
+          o.v = g.world * o.m;
+          if (i > 0) {
+            const ahead = list[i - 1], gap = ahead.y - o.y - (ahead.h + o.h) / 2;
+            if (gap < 40 && o.v > ahead.v) o.v = ahead.v;
+          }
+        });
+      }
+      for (const o of g.obstacles) {
+        o.y += o.v * dt; o.rot += o.spin * dt;
+        if (!o.passed && o.y - o.h / 2 > p.y + p.h / 2) { o.passed = true; g.score++; }
+        if (mode === 'playing' && hit(o)) crash();
+      }
+      g.obstacles = g.obstacles.filter(o => o.y < H + 120);
+    }
+    for (const q of g.particles) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .96; q.vy *= .96; }
+    g.particles = g.particles.filter(q => q.t < q.life);
+    g.shake = Math.max(0, g.shake - dt * 2.5);
+  }
+
+  /* ---------- отрисовка ---------- */
+  function draw() {
+    c.save();
+    if (g.shake > 0) c.translate(rand(-1, 1) * g.shake * 8, rand(-1, 1) * g.shake * 8);
+    const T = theme;
+    const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, T.sky[0]); sky.addColorStop(1, T.sky[1]);
+    c.fillStyle = sky; c.fillRect(-10, -10, W + 20, H + 20);
+
+    if (T.grid) {
+      c.strokeStyle = T.grid; c.lineWidth = 1; c.beginPath();
+      for (let y = (g.roadOff % 40) - 40; y < H; y += 40) { c.moveTo(0, y); c.lineTo(ROAD_L, y); c.moveTo(ROAD_R, y); c.lineTo(W, y); }
+      c.stroke();
+    }
+    for (const it of g.scenery) T.scen(it);
+
+    c.fillStyle = T.road; c.fillRect(ROAD_L, 0, LANE_W * 3, H);
+    c.save();
+    if (T.glow) { c.shadowColor = T.glow; c.shadowBlur = 12; }
+    c.fillStyle = T.edge; c.fillRect(ROAD_L - 3, 0, 3, H); c.fillRect(ROAD_R, 0, 3, H);
+    c.restore();
+    c.fillStyle = T.dash;
+    for (let i = 1; i < 3; i++) for (let y = g.roadOff - 80; y < H; y += 80) c.fillRect(ROAD_L + LANE_W * i - 2, y, 4, 40);
+
+    for (const o of g.obstacles) T.obs[o.type].draw(o);
+
+    if (mode !== 'over') car(g.p.x, g.p.y, g.p.w, g.p.h, color, false, { rot: g.p.tilt, glow: T.playerGlow });
+    for (const q of g.particles) {
+      c.globalAlpha = 1 - q.t / q.life; c.fillStyle = q.color;
+      c.beginPath(); c.arc(q.x, q.y, q.r, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+    c.restore();
+  }
+
+  /* ---------- интерфейс ---------- */
+  const overlay = $('overlay');
+  function showOverlay(kind) {
+    overlay.classList.remove('hidden');
+    if (kind === 'over') {
+      $('ovTitle').textContent = 'Авария!';
+      $('ovText').innerHTML = `Объехано: <b>${g.score}</b><br>Рекорд: <b>${best}</b>`;
+      $('ovBtn').textContent = 'Ещё раз';
+    } else if (kind === 'paused') {
+      $('ovTitle').textContent = 'Пауза';
+      $('ovText').textContent = 'Нажми P или пробел, чтобы продолжить.';
+      $('ovBtn').textContent = 'Продолжить';
+    }
+  }
+  function start() { reset(); mode = 'playing'; overlay.classList.add('hidden'); }
+  function togglePause() {
+    if (mode === 'playing') { mode = 'paused'; showOverlay('paused'); }
+    else if (mode === 'paused') { mode = 'playing'; overlay.classList.add('hidden'); }
+  }
+  function move(d) { if (mode === 'playing') g.p.lane = Math.max(0, Math.min(2, g.p.lane + d)); }
+
+  $('ovBtn').onclick = () => { mode === 'paused' ? togglePause() : start(); $('ovBtn').blur(); };
+
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1);
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1);
+    else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    else if (e.code === 'Space') { mode === 'ready' || mode === 'over' ? start() : togglePause(); }
+    else if (e.code === 'Enter' && !e.target.closest('button')) { if (mode === 'ready' || mode === 'over') start(); else if (mode === 'paused') togglePause(); }
+  });
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect();
+    move(e.clientX - r.left < r.width / 2 ? -1 : 1);
+  });
+  window.addEventListener('blur', () => { if (mode === 'playing') togglePause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'playing') togglePause(); });
+
+  function setTheme(name) {
+    themeName = name; theme = THEMES[name]; save('rr-theme', name);
+    document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('active', b.dataset.theme === name));
+    fillScenery();
+  }
+  document.querySelectorAll('#themes button').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); b.blur(); });
+
+  function setColor(v) {
+    color = v; save('rr-color', v);
+    document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s.dataset.color === v));
+  }
+  COLORS.forEach(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch'; b.style.background = v; b.dataset.color = v;
+    b.setAttribute('aria-label', 'Цвет ' + v);
+    b.onclick = () => { setColor(v); b.blur(); };
+    $('swatches').append(b);
+  });
+  const picker = document.createElement('input');
+  picker.type = 'color'; picker.value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#e53935'; picker.title = 'Свой цвет';
+  picker.oninput = () => setColor(picker.value);
+  $('swatches').append(picker);
+
+  let shown = {};
+  function hud() {
+    const v = { score: g.score, best: Math.max(best, g.score), speed: Math.round(g.world * .5) };
+    for (const k in v) if (shown[k] !== v[k]) { $(k).textContent = v[k]; shown[k] = v[k]; }
+  }
+
+  let last = 0;
+  function frame(ts) {
+    now = ts / 1000;
+    const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
+    update(dt); draw(); hud();
+    requestAnimationFrame(frame);
+  }
+
+  reset(); setTheme(themeName); setColor(color);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

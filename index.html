@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игровой центр</title>
+<style>
+  :root {
+    --bg:#0d0f16; --text:#eef1f7; --muted:#8b94a8; --card:#171b27; --border:#262c3d; --accent:#6c7cff;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  [data-theme="light"] {
+    --bg:#f3f5fa; --text:#1b2030; --muted:#6b7386; --card:#ffffff; --border:#dfe3ee; --accent:#4a5cf0;
+    --shadow:0 10px 30px rgba(30,40,80,.12);
+  }
+  [data-theme="newyear"] {
+    --bg:linear-gradient(180deg,#0b1b3a,#16335f 60%,#235283); --text:#f2f8ff; --muted:#b9d3ee;
+    --card:rgba(255,255,255,.11); --border:rgba(255,255,255,.25); --accent:#7fd0ff;
+  }
+  [data-theme="halloween"] {
+    --bg:linear-gradient(180deg,#0e0612,#1d0a26 60%,#33120f); --text:#ffe9d2; --muted:#d4a98a;
+    --card:rgba(255,140,30,.09); --border:rgba(255,140,30,.38); --accent:#ff8a1f;
+  }
+
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; background:var(--bg); background-attachment:fixed; color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    transition:background-color .3s, color .3s;
+  }
+  #fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+  .page { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:18px 16px 50px; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  /* верх: заголовок и темы */
+  .top { display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between; align-items:center; }
+  h1 { font-size:clamp(24px,4vw,34px); letter-spacing:.3px; }
+  .sub { color:var(--muted); margin-top:2px; }
+  .themes { display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:var(--card); border:1px solid var(--border);
+            padding:5px; border-radius:14px; backdrop-filter:blur(6px); }
+  .themes button { padding:7px 11px; border-radius:10px; font-size:14px; border:2px solid transparent; white-space:nowrap; }
+  .themes button:hover { background:rgba(128,128,128,.15); }
+  .themes button.active { border-color:var(--accent); }
+  #customColor { width:30px; height:30px; border:0; padding:0; background:none; cursor:pointer; border-radius:8px; }
+
+  /* история */
+  .history { margin-top:22px; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px 14px; backdrop-filter:blur(6px); }
+  .history-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .history-head h2 { font-size:13px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); font-weight:600; }
+  .link-btn { font-size:13px; color:var(--muted); text-decoration:underline; }
+  .link-btn:hover { color:var(--text); }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
+  .chip { flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:7px 12px; border-radius:12px; text-decoration:none; color:var(--text);
+          border:1px solid var(--border); background:rgba(128,128,128,.1); transition:transform .12s, border-color .12s; }
+  .chip:hover { transform:translateY(-2px); border-color:var(--c, var(--accent)); }
+  .chip .ic { font-size:18px; line-height:1; }
+  .chip .ic img { width:20px; height:20px; border-radius:5px; object-fit:cover; display:block; }
+  .chip b { font-size:14px; font-weight:600; display:block; }
+  .chip small { font-size:11px; color:var(--muted); display:block; }
+  .empty { color:var(--muted); font-size:14px; padding:4px 0; }
+
+  /* поиск */
+  .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:26px 0 14px; flex-wrap:wrap; }
+  .toolbar h2 { font-size:20px; }
+  .toolbar h2 span { color:var(--muted); font-weight:400; font-size:15px; margin-left:6px; }
+  #search { padding:9px 14px; border-radius:12px; border:1px solid var(--border); background:var(--card); color:var(--text);
+            font:inherit; min-width:220px; backdrop-filter:blur(6px); }
+  #search::placeholder { color:var(--muted); }
+
+  /* таблички игр */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; }
+  .tile {
+    position:relative; display:flex; flex-direction:column; gap:10px; padding:18px; min-height:170px; text-decoration:none; color:var(--text);
+    background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); overflow:hidden;
+    backdrop-filter:blur(6px); transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .tile::before { content:""; position:absolute; inset:0 0 auto 0; height:5px; background:var(--c); }
+  .tile::after { content:""; position:absolute; right:-40px; top:-40px; width:140px; height:140px; border-radius:50%;
+                 background:var(--c); opacity:.13; transition:opacity .2s, transform .3s; }
+  .tile:hover { transform:translateY(-5px); border-color:var(--c); }
+  .tile:hover::after { opacity:.25; transform:scale(1.15); }
+  .tile:active { transform:translateY(-1px) scale(.99); }
+  .tile .icon { position:relative; z-index:1; width:54px; height:54px; border-radius:16px; display:grid; place-items:center; font-size:30px;
+                background:color-mix(in srgb, var(--c) 24%, transparent); }
+  .tile .icon img { width:100%; height:100%; object-fit:cover; border-radius:16px; }
+  .tile h3 { position:relative; z-index:1; font-size:18px; }
+  .tile p { position:relative; z-index:1; color:var(--muted); font-size:14px; line-height:1.4; flex:1; }
+  .tile .foot { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted); }
+  .tile .play { color:var(--c); font-weight:700; font-size:14px; }
+
+  .notice { text-align:center; color:var(--muted); padding:40px 10px; line-height:1.6; grid-column:1/-1; }
+  .notice code { background:rgba(128,128,128,.2); padding:2px 6px; border-radius:6px; }
+  #toast { position:fixed; left:50%; bottom:20px; z-index:5; max-width:min(92vw,520px); transform:translate(-50%,30px); opacity:0; pointer-events:none;
+           background:#c62828; color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; line-height:1.4; box-shadow:0 10px 30px rgba(0,0,0,.4);
+           transition:opacity .2s, transform .2s; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  footer { margin-top:40px; text-align:center; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="page">
+  <header class="top">
+    <div>
+      <h1 id="siteTitle">Игровой центр</h1>
+      <div class="sub" id="siteSub"></div>
+    </div>
+    <div class="themes" id="themes" role="group" aria-label="Тема оформления">
+      <button type="button" data-theme="light">☀️ Светлая</button>
+      <button type="button" data-theme="dark">🌙 Тёмная</button>
+      <button type="button" data-theme="newyear">❄️ Новый год</button>
+      <button type="button" data-theme="halloween">🎃 Хэллоуин</button>
+      <button type="button" data-theme="custom" id="customBtn">🎨 Свой цвет</button>
+      <input type="color" id="customColor" value="#3b6ea5" title="Выбрать свой цвет фона" aria-label="Свой цвет фона">
+    </div>
+  </header>
+
+  <section class="history" aria-label="История игр">
+    <div class="history-head">
+      <h2>🕘 Недавно играл</h2>
+      <button type="button" class="link-btn" id="clearHistory">Очистить</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="toolbar">
+    <h2>Игры<span id="count"></span></h2>
+    <input type="search" id="search" placeholder="Поиск по играм…" aria-label="Поиск по играм">
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>Чтобы добавить или изменить игры, отредактируйте файл <b>games.js</b></footer>
+</div>
+
+<div id="toast" role="alert"></div>
+
+<script src="games.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  /* ---------- данные ---------- */
+  const SITE = Object.assign({ title: 'Игровой центр', subtitle: '' }, window.SITE || {});
+  document.title = SITE.title;
+  $('siteTitle').textContent = SITE.title;
+  $('siteSub').textContent = SITE.subtitle || '';
+
+  const IMG = /\.(png|jpe?g|gif|svg|webp|avif)$/i;
+  // Приводим ссылку к рабочему виду: "site.com/game" → https://site.com/game,
+  // "/racer/index.html" → "racer/index.html" (на GitHub Pages слэш в начале ломает путь)
+  const FILE_EXT = /\.(html?|php|js|css|png|jpe?g|gif|svg|webp|json|txt)$/i;
+  function normalizeUrl(raw) {
+    let u = String(raw).trim();
+    if (!u) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) { /* протокол уже есть */ }
+    else if (u.startsWith('//')) u = 'https:' + u;
+    else {
+      const first = u.split(/[\/?#]/)[0];
+      if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(first) && !FILE_EXT.test(first)) u = 'https://' + u;
+      else u = u.replace(/^(\.?\/)+/, '');
+    }
+    try {
+      const x = new URL(u, location.href);
+      return ['http:', 'https:', 'file:'].includes(x.protocol) ? x.href : null;
+    } catch { return null; }
+  }
+  const games = (Array.isArray(window.GAMES) ? window.GAMES : [])
+    .filter(g => g && typeof g.title === 'string' && g.title.trim() && typeof g.url === 'string')
+    .map(g => Object.assign({}, g, { href: normalizeUrl(g.url) }))
+    .filter(g => g.href);
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 8000);
+  }
+  const byUrl = new Map(games.map(g => [g.url, g]));
+
+  function iconNode(game) {
+    const icon = String(game.icon || '🎮');
+    if (IMG.test(icon)) {
+      const img = document.createElement('img');
+      img.src = icon; img.alt = ''; img.loading = 'lazy';
+      img.onerror = () => img.replaceWith(document.createTextNode('🎮'));
+      return img;
+    }
+    return document.createTextNode(icon);
+  }
+  const colorOf = g => /^#[0-9a-f]{3,8}$/i.test(g.color || '') || /^(rgb|hsl)a?\(/i.test(g.color || '') ? g.color : 'var(--accent)';
+
+  /* ---------- история и счётчики ---------- */
+  const HISTORY_KEY = 'hub-history', COUNT_KEY = 'hub-counts', MAX_HISTORY = 12;
+
+  function record(url) {
+    let h = store.get(HISTORY_KEY, []).filter(e => e && e.url !== url);
+    h.unshift({ url, t: Date.now() });
+    store.set(HISTORY_KEY, h.slice(0, 30));
+    const counts = store.get(COUNT_KEY, {});
+    counts[url] = (counts[url] || 0) + 1;
+    store.set(COUNT_KEY, counts);
+  }
+
+  function ago(t) {
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return 'только что';
+    if (s < 3600) return Math.floor(s / 60) + ' мин назад';
+    if (s < 86400) return Math.floor(s / 3600) + ' ч назад';
+    if (s < 172800) return 'вчера';
+    if (s < 2592000) return Math.floor(s / 86400) + ' дн назад';
+    return new Date(t).toLocaleDateString('ru-RU');
+  }
+
+  function linkFor(game, className) {
+    const a = document.createElement('a');
+    a.className = className;
+    a.href = game.href;
+    a.style.setProperty('--c', colorOf(game));
+    if (game.newTab) { a.target = '_blank'; a.rel = 'noopener'; }
+    const save = () => record(game.url);
+    a.addEventListener('click', e => {
+      const plain = e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || game.newTab;
+      let sameOrigin = false;
+      try { const t = new URL(game.href); sameOrigin = t.origin === location.origin && /^https?:$/.test(t.protocol); } catch {}
+      if (plain || !sameOrigin) { save(); return; }
+      // игра лежит на этом же сайте: сначала проверяем, что файл существует
+      e.preventDefault();
+      const go = () => { save(); location.href = game.href; };
+      fetch(game.href, { method: 'HEAD', cache: 'no-store' })
+        .then(r => r.status === 404
+          ? toast(`Не найден файл: ${decodeURI(new URL(game.href).pathname)} — проверьте url в games.js и что папка игры загружена в репозиторий.`)
+          : go())
+        .catch(go);
+    });
+    a.addEventListener('auxclick', e => { if (e.button === 1) save(); });
+    return a;
+  }
+
+  function renderHistory() {
+    const box = $('chips');
+    box.replaceChildren();
+    const items = store.get(HISTORY_KEY, []).filter(e => e && byUrl.has(e.url)).slice(0, MAX_HISTORY);
+    $('clearHistory').style.display = items.length ? '' : 'none';
+    if (!items.length) {
+      const p = document.createElement('div');
+      p.className = 'empty'; p.textContent = 'Пока пусто: сыгранные игры появятся здесь.';
+      box.append(p); return;
+    }
+    for (const e of items) {
+      const g = byUrl.get(e.url);
+      const a = linkFor(g, 'chip');
+      const ic = document.createElement('span'); ic.className = 'ic'; ic.append(iconNode(g));
+      const txt = document.createElement('span');
+      const b = document.createElement('b'); b.textContent = g.title;
+      const s = document.createElement('small'); s.textContent = ago(e.t);
+      txt.append(b, s); a.append(ic, txt); box.append(a);
+    }
+  }
+  $('clearHistory').onclick = () => { store.set(HISTORY_KEY, []); store.set(COUNT_KEY, {}); renderHistory(); renderGrid(); };
+
+  /* ---------- таблички ---------- */
+  function renderGrid() {
+    const grid = $('grid');
+    const q = $('search').value.trim().toLowerCase();
+    const counts = store.get(COUNT_KEY, {});
+    const list = games.filter(g => !q || (g.title + ' ' + (g.description || '')).toLowerCase().includes(q));
+    $('count').textContent = games.length ? `(${list.length})` : '';
+    grid.replaceChildren();
+
+    if (!games.length) {
+      const n = document.createElement('div'); n.className = 'notice';
+      n.innerHTML = 'Пока нет ни одной игры.<br>Откройте файл <code>games.js</code> и добавьте первую.';
+      grid.append(n); return;
+    }
+    if (!list.length) {
+      const n = document.createElement('div'); n.className = 'notice'; n.textContent = 'Ничего не найдено.';
+      grid.append(n); return;
+    }
+    for (const g of list) {
+      const a = linkFor(g, 'tile');
+      const icon = document.createElement('div'); icon.className = 'icon'; icon.append(iconNode(g));
+      const h = document.createElement('h3'); h.textContent = g.title;
+      const p = document.createElement('p'); p.textContent = g.description || '';
+      const foot = document.createElement('div'); foot.className = 'foot';
+      const left = document.createElement('span');
+      left.textContent = counts[g.url] ? `Запусков: ${counts[g.url]}` : 'Ещё не играл';
+      const play = document.createElement('span'); play.className = 'play'; play.textContent = 'Играть →';
+      foot.append(left, play);
+      a.append(icon, h, p, foot);
+      grid.append(a);
+    }
+  }
+  $('search').addEventListener('input', renderGrid);
+  // вернувшись на страницу кнопкой «Назад», обновляем историю
+  window.addEventListener('pageshow', () => { renderHistory(); renderGrid(); });
+
+  /* ---------- эффекты: снег и хэллоуин ---------- */
+  const cv = $('fx'), ctx = cv.getContext('2d');
+  let fxType = null, parts = [], raf = 0, lastT = 0, vw = 0, vh = 0;
+
+  function resizeFx() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    vw = innerWidth; vh = innerHeight;
+    cv.width = vw * d; cv.height = vh * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function makePart(type, top) {
+    if (type === 'newyear') {
+      const r = rnd(1.4, 4.2);
+      return { x: rnd(0, vw), y: top ? -10 : rnd(0, vh), r, vy: 25 + r * 14, ph: rnd(0, 6.28), sw: rnd(10, 30) };
+    }
+    return { x: rnd(0, vw), y: top ? -40 : rnd(0, vh), r: rnd(20, 34), vy: rnd(25, 60), ph: rnd(0, 6.28), sw: rnd(20, 50),
+             g: ['🎃', '🦇', '👻', '🕸️', '🦇'][Math.floor(rnd(0, 5))] };
+  }
+  function startFx(type) {
+    stopFx();
+    if (reduceMotion || (type !== 'newyear' && type !== 'halloween')) return;
+    fxType = type; resizeFx();
+    const n = type === 'newyear' ? Math.min(170, Math.max(60, Math.round(vw / 9))) : Math.min(26, Math.max(10, Math.round(vw / 60)));
+    parts = Array.from({ length: n }, () => makePart(type, false));
+    lastT = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+  function stopFx() {
+    cancelAnimationFrame(raf); raf = 0; fxType = null; parts = [];
+    ctx.clearRect(0, 0, cv.width, cv.height);
+  }
+  function tick(t) {
+    const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+    ctx.clearRect(0, 0, vw, vh);
+    if (fxType === 'newyear') { ctx.fillStyle = '#fff'; ctx.globalAlpha = .85; }
+    else { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      p.y += p.vy * dt; p.ph += dt;
+      const x = p.x + Math.sin(p.ph) * p.sw;
+      if (p.y > vh + 40) parts[i] = makePart(fxType, true);
+      if (fxType === 'newyear') { ctx.beginPath(); ctx.arc(x, p.y, p.r, 0, 6.2832); ctx.fill(); }
+      else { ctx.save(); ctx.translate(x, p.y); ctx.rotate(Math.sin(p.ph) * .35); ctx.globalAlpha = .9; ctx.font = p.r + 'px serif'; ctx.fillText(p.g, 0, 0); ctx.restore(); }
+    }
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', () => { if (fxType) resizeFx(); });
+
+  /* ---------- темы ---------- */
+  const THEME_KEY = 'hub-theme', COLOR_KEY = 'hub-custom-color';
+  const CUSTOM_VARS = ['--bg', '--text', '--muted', '--card', '--border', '--accent', '--shadow'];
+  const THEMES = ['light', 'dark', 'newyear', 'halloween', 'custom'];
+
+  function applyCustom(hex) {
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const lum = (.2126 * r + .7152 * g + .0722 * b) / 255;
+    const light = lum > .55, s = root.style;
+    s.setProperty('--bg', hex);
+    s.setProperty('--text', light ? '#12151f' : '#f4f6fb');
+    s.setProperty('--muted', light ? 'rgba(18,21,31,.65)' : 'rgba(244,246,251,.7)');
+    s.setProperty('--card', light ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.11)');
+    s.setProperty('--border', light ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.22)');
+    s.setProperty('--accent', light ? '#2d3bd6' : '#ffd166');
+    s.setProperty('--shadow', '0 10px 30px rgba(0,0,0,.18)');
+  }
+
+  function setTheme(name) {
+    if (!THEMES.includes(name)) name = 'dark';
+    root.dataset.theme = name;
+    CUSTOM_VARS.forEach(v => root.style.removeProperty(v));
+    if (name === 'custom') applyCustom($('customColor').value);
+    document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('active', b.dataset.theme === name));
+    store.set(THEME_KEY, name);
+    startFx(name);
+  }
+
+  const savedColor = store.get(COLOR_KEY, '#3b6ea5');
+  $('customColor').value = /^#[0-9a-f]{6}$/i.test(savedColor) ? savedColor : '#3b6ea5';
+  document.querySelectorAll('#themes button').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); b.blur(); });
+  $('customColor').addEventListener('input', e => { store.set(COLOR_KEY, e.target.value); setTheme('custom'); });
+
+  const prefersLight = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches;
+  setTheme(store.get(THEME_KEY, prefersLight ? 'light' : 'dark'));
+  renderHistory();
+  renderGrid();
+})();
+</script>
+</body>
+</html>
