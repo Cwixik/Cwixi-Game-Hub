@@ -30,3 +30,10 @@ window.GAMES = [
     description: "Гонка по трём полосам: космос, пустыня, Vice City"
   }
 ];
+  {
+    title: "Cwixi-Tic-Tac-Toe",
+    url: "cwixi-tic-tac-toe.html",
+    icon: "❌",
+    color: "#e53935",
+    description: "Крестики-нолики: вдвоём или против бота"
+  };
