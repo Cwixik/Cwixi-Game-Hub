@@ -28,12 +28,12 @@ window.GAMES = [
     icon: "🏎️",
     color: "#6c7cff",
     description: "Гонка по трём полосам: космос, пустыня, Vice City"
-  }
-];
+  },
   {
-    title: "Cwixi-Tic-Tac-Toe",
+    title: "Tic-Tac-Toe",
     url: "cwixi-tic-tac-toe.html",
     icon: "❌",
     color: "#e53935",
     description: "Крестики-нолики: вдвоём или против бота"
-  };
+  }
+];
