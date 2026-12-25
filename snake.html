@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Змейка</title>
+<style>
+  :root { --bg:#0f1318; --card:#1a2028; --edge:#2a323d; --text:#eef2f7; --muted:#8e99a8; --bar:#2f5d1e; --play:#3fa34d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; background:var(--bg); color:var(--text); touch-action:manipulation;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-user-select:none; user-select:none;
+  }
+  [hidden] { display:none !important; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .app { max-width:520px; margin:0 auto; padding:14px 12px 30px; }
+
+  /* ---------- меню ---------- */
+  .top { display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:12px; }
+  #backLink { position:absolute; left:0; font-size:13px; color:var(--muted); text-decoration:none; }
+  #backLink:hover { color:var(--text); }
+  h1 { font-size:26px; }
+  .card { background:var(--card); border:1px solid var(--edge); border-radius:18px; padding:14px 16px 18px; }
+  h3 { font-size:12px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); margin:14px 0 7px; font-weight:600; }
+  h3:first-of-type { margin-top:4px; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; }
+  .seg button { padding:9px 4px; border-radius:11px; border:2px solid var(--edge); font-size:14px; line-height:1.25; }
+  .seg button small { display:block; color:var(--muted); font-size:11px; }
+  .seg button.active { border-color:#fff; background:rgba(255,255,255,.09); font-weight:600; }
+  .foods { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .foodbtn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; border-radius:11px; border:2px solid var(--edge); font-size:11px; color:var(--muted); }
+  .foodbtn canvas { width:42px; height:42px; }
+  .foodbtn .dice { font-size:26px; height:42px; display:grid; place-items:center; }
+  .foodbtn.active { border-color:#fff; color:var(--text); background:rgba(255,255,255,.09); }
+  .swatches { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .sw { width:30px; height:30px; border-radius:50%; border:3px solid transparent; box-shadow:0 0 0 1px var(--edge); }
+  .sw.active { border-color:#fff; }
+  input[type=color] { width:34px; height:30px; border:0; padding:0; background:none; cursor:pointer; }
+  .previewbox { margin-top:14px; display:flex; justify-content:center; }
+  #preview { width:252px; height:112px; border-radius:12px; }
+  .recinfo { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; }
+  .recinfo b { color:var(--text); }
+  .play { width:100%; margin-top:14px; padding:14px; border-radius:14px; background:var(--play); color:#fff; font-size:18px; font-weight:700; }
+  .play:active { transform:scale(.98); }
+
+  /* ---------- игра ---------- */
+  .wrap { width:max(260px, min(100%, calc(100vh - 190px), 540px)); width:max(260px, min(100%, calc(100svh - 190px), 540px)); margin:0 auto; }
+  .bar { display:flex; align-items:center; gap:14px; padding:8px 12px; border-radius:16px 16px 0 0; background:var(--bar); transition:background .2s; }
+  .stat { display:flex; align-items:center; gap:7px; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat canvas { width:30px; height:30px; }
+  .stat svg { width:26px; height:26px; }
+  .spacer { flex:1; }
+  .ibtn { width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.16); font-size:18px; display:grid; place-items:center; }
+  .ibtn:hover { background:rgba(255,255,255,.26); }
+  .stage { position:relative; aspect-ratio:1; border-radius:0 0 16px 16px; overflow:hidden; background:#000; touch-action:none; }
+  #board { display:block; width:100%; height:100%; }
+  .overlay { position:absolute; inset:0; display:grid; place-items:center; background:rgba(8,12,16,.62); backdrop-filter:blur(2px); padding:16px; }
+  .panel { text-align:center; background:var(--card); border:1px solid var(--edge); border-radius:18px; padding:20px 22px; min-width:220px; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .panel h2 { font-size:24px; margin-bottom:6px; }
+  .panel p { color:var(--muted); line-height:1.5; }
+  .panel p b { color:var(--text); font-size:18px; }
+  .panel .newrec { color:#ffd54a; font-weight:700; margin-top:6px; }
+  .ovbtns { display:grid; gap:8px; margin-top:14px; }
+  .ovbtns button { padding:11px; border-radius:12px; background:rgba(255,255,255,.1); font-weight:600; }
+  .ovbtns button.main { background:var(--play); color:#fff; }
+  .pill { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); background:rgba(0,0,0,.62); color:#fff; padding:9px 16px; border-radius:999px; font-size:14px; white-space:nowrap; pointer-events:none; animation:bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateX(-50%) translateY(-4px); } }
+  .dpad { display:none; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,56px); gap:6px; justify-content:center; margin-top:14px; }
+  .dpad button { border-radius:14px; background:var(--card); border:1px solid var(--edge); font-size:22px; }
+  .dpad button:active { background:var(--edge); }
+  .dpad .up { grid-column:2; } .dpad .left { grid-column:1; grid-row:2; } .dpad .down { grid-column:2; grid-row:2; } .dpad .right { grid-column:3; grid-row:2; }
+  @media (pointer:coarse) { .dpad { display:grid; } }
+  .hint { text-align:center; color:var(--muted); font-size:12px; line-height:1.5; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ======= МЕНЮ ======= -->
+  <section id="menu">
+    <div class="top">
+      <a id="backLink" href="index.html" hidden>← В центр игр</a>
+      <h1>🐍 Змейка</h1>
+    </div>
+    <div class="card">
+      <h3>Размер поля</h3>
+      <div class="seg" id="sizeSeg">
+        <button type="button" data-size="12">Малое<small>12×12</small></button>
+        <button type="button" data-size="18">Среднее<small>18×18</small></button>
+        <button type="button" data-size="24">Большое<small>24×24</small></button>
+      </div>
+
+      <h3>Скорость</h3>
+      <div class="seg" id="speedSeg">
+        <button type="button" data-speed="slow">🐢 Медленно</button>
+        <button type="button" data-speed="normal">🚶 Нормально</button>
+        <button type="button" data-speed="fast">🚀 Быстро</button>
+      </div>
+
+      <h3>Края поля</h3>
+      <div class="seg" id="wallSeg">
+        <button type="button" data-walls="1">🧱 Стены<small>врезался — конец</small></button>
+        <button type="button" data-walls="0">♾️ Без стен<small>проход сквозь края</small></button>
+      </div>
+
+      <h3>Еда</h3>
+      <div class="foods" id="foods"></div>
+
+      <h3>Цвет змейки</h3>
+      <div class="swatches" id="snakeSw"></div>
+
+      <h3>Цвет поля</h3>
+      <div class="swatches" id="fieldSw"></div>
+
+      <h3>Звук</h3>
+      <div class="seg" id="soundSeg">
+        <button type="button" data-v="1">🔊 Включён</button>
+        <button type="button" data-v="0">🔇 Выключен</button>
+      </div>
+
+      <div class="previewbox"><canvas id="preview" aria-label="Предпросмотр"></canvas></div>
+      <div class="recinfo" id="recInfo"></div>
+      <button type="button" class="play" id="playBtn">▶ Играть</button>
+    </div>
+  </section>
+
+  <!-- ======= ИГРА ======= -->
+  <section id="game" hidden>
+    <div class="wrap">
+      <div class="bar" id="bar">
+        <div class="stat" title="Счёт"><canvas id="foodIcon"></canvas><span id="score">0</span></div>
+        <div class="stat" title="Рекорд">
+          <svg viewBox="0 0 24 24" fill="#ffd54a" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3Zm-1 4v1a2 2 0 0 0 1.2 1.8A8 8 0 0 1 7 7H6Zm12 0h-1a8 8 0 0 1-.2 2.8A2 2 0 0 0 18 8V7Z"/></svg>
+          <span id="best">0</span>
+        </div>
+        <div class="spacer"></div>
+        <button type="button" class="ibtn" id="pauseBtn" aria-label="Пауза">⏸</button>
+        <button type="button" class="ibtn" id="menuBtn" aria-label="Настройки">⚙️</button>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="board"></canvas>
+        <div class="pill" id="readyHint">Нажми стрелку или проведи пальцем</div>
+        <div class="overlay" id="overlay" hidden>
+          <div class="panel">
+            <h2 id="ovTitle"></h2>
+            <p id="ovText"></p>
+            <div class="ovbtns" id="ovBtns"></div>
+          </div>
+        </div>
+      </div>
+      <div class="dpad" id="dpad">
+        <button type="button" class="up" data-d="up" aria-label="Вверх">▲</button>
+        <button type="button" class="left" data-d="left" aria-label="Влево">◀</button>
+        <button type="button" class="down" data-d="down" aria-label="Вниз">▼</button>
+        <button type="button" class="right" data-d="right" aria-label="Вправо">▶</button>
+      </div>
+      <p class="hint">Стрелки или WASD — поворот · Пробел / P — пауза · R — заново · M — настройки</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const rand = n => Math.floor(Math.random() * n);
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  /* ---------- данные ---------- */
+  const FOODS = {
+    apple:      { name: 'Яблоко',   color: '#e53935' },
+    banana:     { name: 'Банан',    color: '#ffd83d' },
+    grapes:     { name: 'Виноград', color: '#7e57c2' },
+    strawberry: { name: 'Клубника', color: '#e53950' },
+    cherry:     { name: 'Вишня',    color: '#c62839' },
+    watermelon: { name: 'Арбуз',    color: '#ef476f' }
+  };
+  const FOOD_KEYS = Object.keys(FOODS);
+  const SPEEDS = { slow: 160, normal: 115, fast: 78 };
+  const SIZES = [12, 18, 24];
+  const SNAKE_COLORS = ['#3b82f6', '#16a34a', '#f97316', '#a855f7', '#ec4899', '#ef4444', '#14b8a6', '#eab308', '#111827'];
+  const FIELD_COLORS = ['#7bc65a', '#6fb7e9', '#e9c46a', '#b794f4', '#f4a6a6', '#3d4a5c', '#1f2937'];
+  const HEX = /^#[0-9a-f]{6}$/i;
+
+  const S = Object.assign({ size: 18, speed: 'normal', walls: true, snake: '#3b82f6', field: '#7bc65a', food: 'apple', sound: true },
+    store.get('snake-settings', {}));
+  if (!SIZES.includes(S.size)) S.size = 18;
+  if (!SPEEDS[S.speed]) S.speed = 'normal';
+  if (!HEX.test(S.snake)) S.snake = '#3b82f6';
+  if (!HEX.test(S.field)) S.field = '#7bc65a';
+  if (S.food !== 'random' && !FOODS[S.food]) S.food = 'apple';
+  S.walls = S.walls !== false; S.sound = S.sound !== false;
+
+  /* ---------- цвета ---------- */
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const mix = (h, t, a) => { const A = rgb(h), B = rgb(t); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+  const shade = (h, a) => a < 0 ? mix(h, '#000000', -a) : mix(h, '#ffffff', a);
+
+  /* ---------- рисование еды (векторно) ---------- */
+  const FD = {
+    apple(c, r) {
+      c.fillStyle = '#e53935'; c.beginPath(); c.arc(-r * .3, r * .1, r * .64, 0, TAU); c.arc(r * .3, r * .1, r * .64, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-r * .38, -r * .05, r * .14, r * .26, .5, 0, TAU); c.fill();
+      c.strokeStyle = '#6d4c41'; c.lineWidth = r * .16; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -r * .45); c.quadraticCurveTo(r * .05, -r * .75, r * .18, -r * .95); c.stroke();
+      c.fillStyle = '#43a047'; c.beginPath(); c.ellipse(r * .4, -r * .72, r * .34, r * .16, -.5, 0, TAU); c.fill();
+    },
+    banana(c, r) {
+      c.lineCap = 'round';
+      c.strokeStyle = '#c99700'; c.lineWidth = r * .64; c.beginPath(); c.arc(0, -r * .7, r * .95, .2 * Math.PI, .8 * Math.PI); c.stroke();
+      c.strokeStyle = '#ffd83d'; c.lineWidth = r * .46; c.beginPath(); c.arc(0, -r * .7, r * .95, .2 * Math.PI, .8 * Math.PI); c.stroke();
+      c.fillStyle = '#5d4037';
+      for (const a of [.2, .8]) { c.beginPath(); c.arc(Math.cos(a * Math.PI) * r * .95, -r * .7 + Math.sin(a * Math.PI) * r * .95, r * .13, 0, TAU); c.fill(); }
+    },
+    grapes(c, r) {
+      const pts = [[-.55, -.2], [0, -.2], [.55, -.2], [-.28, .25], [.28, .25], [0, .7]];
+      c.fillStyle = '#7e57c2'; pts.forEach(([x, y]) => { c.beginPath(); c.arc(x * r, y * r, r * .34, 0, TAU); c.fill(); });
+      c.fillStyle = 'rgba(255,255,255,.3)'; pts.forEach(([x, y]) => { c.beginPath(); c.arc(x * r - r * .1, y * r - r * .1, r * .09, 0, TAU); c.fill(); });
+      c.strokeStyle = '#6d4c41'; c.lineWidth = r * .14; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -r * .4); c.lineTo(r * .1, -r * .85); c.stroke();
+      c.fillStyle = '#43a047'; c.beginPath(); c.ellipse(r * .38, -r * .72, r * .32, r * .15, -.4, 0, TAU); c.fill();
+    },
+    strawberry(c, r) {
+      c.save(); c.translate(0, -r * .05);
+      c.fillStyle = '#e53950'; c.beginPath();
+      c.moveTo(-r * .8, -r * .3); c.quadraticCurveTo(-r * .95, r * .5, 0, r * .98);
+      c.quadraticCurveTo(r * .95, r * .5, r * .8, -r * .3); c.quadraticCurveTo(0, -r * .72, -r * .8, -r * .3); c.fill();
+      c.fillStyle = '#ffe082';
+      [[-.38, 0], [0, .1], [.38, 0], [-.2, .42], [.2, .42], [0, .7]].forEach(([x, y]) => { c.beginPath(); c.ellipse(x * r, y * r, r * .07, r * .11, 0, 0, TAU); c.fill(); });
+      c.fillStyle = '#43a047';
+      for (let k = -2; k <= 2; k++) { c.beginPath(); c.ellipse(k * r * .22, -r * .42 + Math.abs(k) * r * .05, r * .2, r * .1, k * .35, 0, TAU); c.fill(); }
+      c.restore();
+    },
+    cherry(c, r) {
+      c.strokeStyle = '#5d4037'; c.lineWidth = r * .1; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-r * .4, r * .35); c.quadraticCurveTo(-r * .3, -r * .5, r * .15, -r * .9);
+      c.moveTo(r * .4, r * .3); c.quadraticCurveTo(r * .3, -r * .5, r * .15, -r * .9); c.stroke();
+      c.fillStyle = '#c62839';
+      [[-.4, .4], [.4, .35]].forEach(([x, y]) => { c.beginPath(); c.arc(x * r, y * r, r * .42, 0, TAU); c.fill(); });
+      c.fillStyle = 'rgba(255,255,255,.35)';
+      [[-.4, .4], [.4, .35]].forEach(([x, y]) => { c.beginPath(); c.arc(x * r - r * .14, y * r - r * .14, r * .1, 0, TAU); c.fill(); });
+      c.fillStyle = '#43a047'; c.beginPath(); c.ellipse(r * .42, -r * .82, r * .32, r * .14, -.3, 0, TAU); c.fill();
+    },
+    watermelon(c, r) {
+      c.save(); c.translate(0, -r * .35);
+      const half = rad => { c.beginPath(); c.arc(0, 0, rad, 0, Math.PI); c.closePath(); c.fill(); };
+      c.fillStyle = '#2e7d32'; half(r); c.fillStyle = '#e6f4cf'; half(r * .86); c.fillStyle = '#ef476f'; half(r * .74);
+      c.fillStyle = '#1b1b1b';
+      [[-.38, .28], [0, .46], [.38, .28]].forEach(([x, y]) => { c.beginPath(); c.ellipse(x * r, y * r, r * .06, r * .1, 0, 0, TAU); c.fill(); });
+      c.restore();
+    }
+  };
+  function drawFood(c, key, cx, cy, cell, scale = 1) {
+    c.save(); c.translate(cx, cy); c.scale(scale, scale); FD[key](c, cell * .46); c.restore();
+  }
+
+  /* ---------- поле и змейка ---------- */
+  function drawField(c, cols, rows, cell, base) {
+    const b = mix(base, '#000000', .07);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      c.fillStyle = (x + y) % 2 ? b : base; c.fillRect(x * cell, y * cell, cell, cell);
+    }
+  }
+  function drawSnake(c, pts, cell, dir, color) {
+    const w = cell * .74;
+    const trace = () => {
+      c.beginPath();
+      pts.forEach((p, i) => { const X = (p.x + .5) * cell, Y = (p.y + .5) * cell; (i === 0 || p.jump) ? c.moveTo(X, Y) : c.lineTo(X, Y); });
+    };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    trace(); c.strokeStyle = shade(color, -.4); c.lineWidth = w + cell * .12; c.stroke();
+    trace(); c.strokeStyle = color; c.lineWidth = w; c.stroke();
+    trace(); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = w * .3; c.stroke();
+    const h = pts[0], hx = (h.x + .5) * cell, hy = (h.y + .5) * cell;
+    c.fillStyle = shade(color, -.4); c.beginPath(); c.arc(hx, hy, w * .58 + cell * .06, 0, TAU); c.fill();
+    c.fillStyle = color; c.beginPath(); c.arc(hx, hy, w * .58, 0, TAU); c.fill();
+    const px = -dir.y, py = dir.x;
+    for (const s of [-1, 1]) {
+      const ex = hx + dir.x * cell * .14 + px * s * cell * .2, ey = hy + dir.y * cell * .14 + py * s * cell * .2;
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, cell * .15, 0, TAU); c.fill();
+      c.fillStyle = '#10151b'; c.beginPath(); c.arc(ex + dir.x * cell * .05, ey + dir.y * cell * .05, cell * .08, 0, TAU); c.fill();
+    }
+  }
+
+  /* ---------- звук ---------- */
+  let ac;
+  function beep(f, d = .1, t0 = 0, type = 'sine') {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+    } catch {}
+  }
+  const sfx = {
+    eat: () => { beep(620, .07); beep(820, .08, .06); },
+    die: () => [330, 262, 196].forEach((f, i) => beep(f, .2, i * .14, 'triangle')),
+    win: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .2, i * .12))
+  };
+
+  /* ---------- меню ---------- */
+  const bestKey = () => `snake-best-${S.size}-${S.speed}-${S.walls ? 'w' : 'n'}`;
+  const getBest = () => Number(store.get(bestKey(), 0)) || 0;
+  const markActive = (sel, test) => document.querySelectorAll(sel + ' > *').forEach(b => b.classList.toggle('active', test(b)));
+
+  function buildPicks() {
+    const foods = $('foods');
+    for (const key of [...FOOD_KEYS, 'random']) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'foodbtn'; b.dataset.food = key;
+      if (key === 'random') b.innerHTML = '<span class="dice">🎲</span><span>Случайная</span>';
+      else {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 84;
+        const cc = cv.getContext('2d'); cc.scale(2, 2); drawFood(cc, key, 21, 21, 42);
+        b.append(cv); const s = document.createElement('span'); s.textContent = FOODS[key].name; b.append(s);
+      }
+      foods.append(b);
+    }
+    const sw = (box, colors, prop) => {
+      for (const col of colors) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sw'; b.style.background = col; b.dataset.c = col; b.setAttribute('aria-label', col);
+        box.append(b);
+      }
+      const inp = document.createElement('input'); inp.type = 'color'; inp.title = 'Свой цвет'; inp.dataset.prop = prop;
+      inp.oninput = () => { S[prop] = inp.value; refreshMenu(); };
+      box.append(inp);
+    };
+    sw($('snakeSw'), SNAKE_COLORS, 'snake');
+    sw($('fieldSw'), FIELD_COLORS, 'field');
+  }
+
+  const pv = $('preview'), pc = pv.getContext('2d');
+  function drawPreview() {
+    const cols = 9, rows = 4, cell = 28, d = Math.min(window.devicePixelRatio || 1, 2.5);
+    pv.width = cols * cell * d; pv.height = rows * cell * d; pc.setTransform(d, 0, 0, d, 0, 0);
+    drawField(pc, cols, rows, cell, S.field);
+    drawFood(pc, S.food === 'random' ? 'apple' : S.food, 8.5 * cell, 1.5 * cell, cell);
+    drawSnake(pc, [{ x: 6, y: 2 }, { x: 5, y: 2 }, { x: 4, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 1 }, { x: 2, y: 1 }], cell, { x: 1, y: 0 }, S.snake);
+  }
+
+  function refreshMenu() {
+    markActive('#sizeSeg', b => +b.dataset.size === S.size);
+    markActive('#speedSeg', b => b.dataset.speed === S.speed);
+    markActive('#wallSeg', b => (b.dataset.walls === '1') === S.walls);
+    markActive('#soundSeg', b => (b.dataset.v === '1') === S.sound);
+    markActive('#foods', b => b.dataset.food === S.food);
+    for (const [id, prop] of [['snakeSw', 'snake'], ['fieldSw', 'field']]) {
+      document.querySelectorAll('#' + id + ' .sw').forEach(b => b.classList.toggle('active', b.dataset.c === S[prop]));
+      $(id).querySelector('input').value = S[prop];
+    }
+    $('recInfo').innerHTML = `Рекорд для этих настроек: <b>${getBest()}</b>`;
+    document.documentElement.style.setProperty('--bar', shade(S.field, -.5));
+    drawPreview();
+    store.set('snake-settings', S);
+  }
+
+  const pick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b); refreshMenu(); b.blur(); } });
+  pick('sizeSeg', b => S.size = +b.dataset.size);
+  pick('speedSeg', b => S.speed = b.dataset.speed);
+  pick('wallSeg', b => S.walls = b.dataset.walls === '1');
+  pick('soundSeg', b => { S.sound = b.dataset.v === '1'; beep(660); });
+  pick('foods', b => S.food = b.dataset.food);
+  pick('snakeSw', b => { if (b.dataset.c) S.snake = b.dataset.c; });
+  pick('fieldSw', b => { if (b.dataset.c) S.field = b.dataset.c; });
+
+  /* ---------- игра ---------- */
+  const cv = $('board'), c = cv.getContext('2d');
+  let N, CELL, L, G = null, best = 0, inGame = false, now = 0, lastT = 0;
+
+  function setupBoard() {
+    N = S.size; CELL = Math.floor(480 / N); L = N * CELL;
+    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.round(L * d); cv.height = Math.round(L * d);
+    c.setTransform(d, 0, 0, d, 0, 0);
+  }
+
+  const icon = $('foodIcon'), ic = icon.getContext('2d');
+  function setIcon(type) {
+    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    icon.width = icon.height = Math.round(30 * d); ic.setTransform(d, 0, 0, d, 0, 0);
+    ic.clearRect(0, 0, 30, 30); drawFood(ic, type, 15, 15, 30);
+  }
+
+  function spawnFood() {
+    const occ = new Set(G.segs.map(s => s.y * N + s.x)), free = [];
+    for (let i = 0; i < N * N; i++) if (!occ.has(i)) free.push(i);
+    if (!free.length) { G.food = null; return false; }
+    const i = free[rand(free.length)];
+    const type = S.food === 'random' ? FOOD_KEYS[rand(FOOD_KEYS.length)] : S.food;
+    G.food = { x: i % N, y: Math.floor(i / N), type, born: now };
+    setIcon(type);
+    return true;
+  }
+
+  function resetGame() {
+    const my = Math.floor(N / 2), sx = Math.floor(N / 3);
+    const segs = [{ x: sx + 2, y: my }, { x: sx + 1, y: my }, { x: sx, y: my }];
+    G = { segs, prev: segs.map(s => ({ ...s })), dir: { x: 1, y: 0 }, queue: [], food: null, score: 0,
+          state: 'ready', acc: 0, deadT: 0, particles: [], newRecord: false };
+    best = getBest();
+    spawnFood(); hud(); setOverlay('ready'); setPauseIcon();
+  }
+
+  function hud() {
+    $('score').textContent = G.score;
+    $('best').textContent = Math.max(best, G.score);
+  }
+
+  function burst(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * TAU, v = 40 + Math.random() * 120;
+      G.particles.push({ x: (x + .5) * CELL, y: (y + .5) * CELL, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .45 + Math.random() * .25, t: 0, r: CELL * (.07 + Math.random() * .08), color });
+    }
+  }
+
+  function tick() {
+    if (G.queue.length) G.dir = G.queue.shift();
+    const head = G.segs[0];
+    let nx = head.x + G.dir.x, ny = head.y + G.dir.y;
+    if (S.walls) { if (nx < 0 || ny < 0 || nx >= N || ny >= N) return die(); }
+    else { nx = (nx + N) % N; ny = (ny + N) % N; }
+    const eating = G.food && G.food.x === nx && G.food.y === ny;
+    const limit = G.segs.length - (eating ? 0 : 1);
+    for (let i = 0; i < limit; i++) if (G.segs[i].x === nx && G.segs[i].y === ny) return die();
+
+    G.prev = G.segs.map(s => ({ ...s }));
+    G.segs.unshift({ x: nx, y: ny });
+    if (eating) {
+      G.prev.push({ ...G.prev[G.prev.length - 1] });
+      G.score++;
+      burst(nx, ny, FOODS[G.food.type].color);
+      sfx.eat();
+      if (!spawnFood()) return finish(true);
+      hud();
+    } else G.segs.pop();
+  }
+
+  function saveRecord() {
+    if (G.score > best) { best = G.score; store.set(bestKey(), best); G.newRecord = true; }
+    hud();
+  }
+  function die() { G.state = 'dying'; G.deadT = 0; saveRecord(); sfx.die(); }
+  function finish(won) {
+    G.state = won ? 'won' : 'over'; saveRecord();
+    if (won) sfx.win();
+    setOverlay(won ? 'won' : 'over');
+  }
+
+  /* ---------- управление ---------- */
+  const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+  function turn(d) {
+    if (!G) return;
+    if (G.state === 'ready') {
+      if (d.x === -G.dir.x && d.y === -G.dir.y) return;
+      G.dir = d; G.state = 'playing'; setOverlay(null); return;
+    }
+    if (G.state !== 'playing') return;
+    const ref = G.queue.length ? G.queue[G.queue.length - 1] : G.dir;
+    if ((d.x === ref.x && d.y === ref.y) || (d.x === -ref.x && d.y === -ref.y)) return;
+    if (G.queue.length < 2) G.queue.push(d);
+  }
+  function togglePause() {
+    if (!G) return;
+    if (G.state === 'playing') { G.state = 'paused'; setOverlay('paused'); }
+    else if (G.state === 'paused') { G.state = 'playing'; setOverlay(null); }
+    setPauseIcon();
+  }
+  const setPauseIcon = () => { $('pauseBtn').textContent = G && G.state === 'paused' ? '▶' : '⏸'; };
+
+  function openGame() {
+    $('menu').hidden = true; $('game').hidden = false; inGame = true;
+    setupBoard(); resetGame();
+  }
+  function openMenu() {
+    inGame = false; $('game').hidden = true; $('menu').hidden = false; refreshMenu();
+  }
+
+  /* ---------- оверлей ---------- */
+  function setOverlay(kind) {
+    const ov = $('overlay'), hint = $('readyHint');
+    hint.hidden = kind !== 'ready';
+    if (!kind || kind === 'ready') { ov.hidden = true; return; }
+    ov.hidden = false;
+    const btns = $('ovBtns'); btns.replaceChildren();
+    const add = (text, fn, main) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.onclick = fn; btns.append(b); };
+    if (kind === 'paused') {
+      $('ovTitle').textContent = 'Пауза'; $('ovText').textContent = 'Нажми «Продолжить» или пробел.';
+      add('▶ Продолжить', togglePause, true); add('🔄 Заново', resetGame); add('⚙️ Настройки', openMenu);
+    } else {
+      $('ovTitle').textContent = kind === 'won' ? 'Победа! 🎉' : 'Игра окончена';
+      $('ovText').innerHTML = `Счёт: <b>${G.score}</b><br>Рекорд: <b>${best}</b>` + (G.newRecord ? '<div class="newrec">🏆 Новый рекорд!</div>' : '');
+      add('🔄 Играть снова', resetGame, true); add('⚙️ Настройки', openMenu);
+    }
+  }
+
+  /* ---------- отрисовка ---------- */
+  const easeOutBack = x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
+
+  function interp(i, t) {
+    const a = G.prev[i], b = G.segs[i], dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return { x: b.x, y: b.y, jump: true };
+    return { x: a.x + dx * t, y: a.y + dy * t };
+  }
+
+  function render() {
+    c.clearRect(0, 0, L, L);
+    drawField(c, N, N, CELL, S.field);
+    if (G.food) {
+      const f = G.food, age = Math.min(1, (now - f.born) / .25);
+      drawFood(c, f.type, (f.x + .5) * CELL, (f.y + .5) * CELL, CELL, Math.max(0, easeOutBack(age)) * (1 + .06 * Math.sin(now * 6)));
+    }
+    const iv = SPEEDS[S.speed];
+    const t = (G.state === 'playing' || G.state === 'paused') ? Math.min(1, G.acc / iv) : (G.state === 'ready' ? 0 : 1);
+    const pts = G.segs.map((_, i) => interp(i, t));
+    c.save();
+    if (G.state === 'dying') c.globalAlpha = Math.floor(G.deadT * 12) % 2 ? .35 : 1;
+    drawSnake(c, pts, CELL, G.dir, S.snake);
+    c.restore();
+    for (const p of G.particles) {
+      c.globalAlpha = Math.max(0, 1 - p.t / p.life); c.fillStyle = p.color;
+      c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  function update(dt) {
+    for (const p of G.particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; p.vy *= .94; }
+    G.particles = G.particles.filter(p => p.t < p.life);
+    if (G.state === 'playing') {
+      const iv = SPEEDS[S.speed];
+      G.acc += dt * 1000;
+      while (G.acc >= iv && G.state === 'playing') { tick(); G.acc -= iv; }
+    } else if (G.state === 'dying') {
+      G.deadT += dt;
+      if (G.deadT > .7) finish(false);
+    }
+  }
+
+  function frame(ts) {
+    now = ts / 1000;
+    const dt = Math.min(.05, now - lastT); lastT = now;
+    if (inGame && G) { update(dt); render(); }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- события ---------- */
+  document.addEventListener('keydown', e => {
+    if (!inGame || e.ctrlKey || e.metaKey || e.altKey) return;
+    const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+    if (map[e.code]) { turn(DIRS[map[e.code]]); e.preventDefault(); }
+    else if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') { togglePause(); e.preventDefault(); }
+    else if (e.code === 'KeyR') resetGame();
+    else if (e.code === 'KeyM') openMenu();
+    else if (e.code === 'Enter' && G && (G.state === 'over' || G.state === 'won') && !e.target.closest('button')) resetGame();
+  });
+
+  const stage = $('stage');
+  let sx = 0, sy = 0, swiping = false;
+  stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; swiping = true; });
+  stage.addEventListener('pointermove', e => {
+    if (!swiping) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? DIRS.right : DIRS.left) : (dy > 0 ? DIRS.down : DIRS.up));
+    sx = e.clientX; sy = e.clientY;
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => stage.addEventListener(n, () => { swiping = false; }));
+  $('dpad').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { turn(DIRS[b.dataset.d]); e.preventDefault(); } });
+
+  $('playBtn').onclick = openGame;
+  $('pauseBtn').onclick = () => { togglePause(); $('pauseBtn').blur(); };
+  $('menuBtn').onclick = openMenu;
+  window.addEventListener('blur', () => { if (inGame && G && G.state === 'playing') togglePause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && inGame && G && G.state === 'playing') togglePause(); });
+  try { if (document.referrer && new URL(document.referrer).origin === location.origin) $('backLink').hidden = false; } catch {}
+
+  buildPicks();
+  refreshMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
