@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SkyHop</title>
+<style>
+  :root { --bg:#0f1318; --card:#1a2028; --edge:#2a323d; --text:#eef2f7; --muted:#8e99a8; --play:#f59f00; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { overscroll-behavior:none; }
+  body {
+    min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--text); touch-action:manipulation;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-user-select:none; user-select:none;
+  }
+  [hidden] { display:none !important; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .app { max-width:520px; margin:0 auto; padding:14px 12px 30px; }
+
+  /* ---------- меню ---------- */
+  .top { display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:12px; }
+  #backLink { position:absolute; left:0; font-size:13px; color:var(--muted); text-decoration:none; }
+  #backLink:hover { color:var(--text); }
+  h1 { font-size:26px; }
+  .card { background:var(--card); border:1px solid var(--edge); border-radius:18px; padding:14px 16px 18px; }
+  h3 { font-size:12px; text-transform:uppercase; letter-spacing:.7px; color:var(--muted); margin:14px 0 7px; font-weight:600; }
+  h3:first-of-type { margin-top:4px; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; }
+  .seg button { padding:9px 4px; border-radius:11px; border:2px solid var(--edge); font-size:14px; line-height:1.25; }
+  .seg button small { display:block; color:var(--muted); font-size:11px; }
+  .seg button.active { border-color:#fff; background:rgba(255,255,255,.09); font-weight:600; }
+  .swatches { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .sw { width:32px; height:32px; border-radius:50%; border:3px solid transparent; box-shadow:0 0 0 1px var(--edge); }
+  .sw.active { border-color:#fff; }
+  input[type=color] { width:36px; height:32px; border:0; padding:0; background:none; cursor:pointer; }
+  .previewbox { margin-top:14px; display:flex; justify-content:center; }
+  #preview { width:300px; height:150px; border-radius:12px; max-width:100%; }
+  .recinfo { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; }
+  .recinfo b { color:var(--text); }
+  .play { width:100%; margin-top:14px; padding:14px; border-radius:14px; background:var(--play); color:#1b1300; font-size:18px; font-weight:800; }
+  .play:active { transform:scale(.98); }
+
+  /* ---------- игра ---------- */
+  .gamewrap { display:flex; flex-direction:column; align-items:center; }
+  .stage {
+    position:relative; aspect-ratio:9/16; border-radius:16px; overflow:hidden; background:#000; touch-action:none; cursor:pointer;
+    width:min(100%, calc((100vh - 70px) * .5625), 560px); width:min(100%, calc((100dvh - 70px) * .5625), 560px);
+    box-shadow:0 14px 40px rgba(0,0,0,.5);
+  }
+  #board { display:block; width:100%; height:100%; }
+  .topbtns { position:absolute; top:8px; right:8px; display:flex; gap:8px; }
+  .ibtn { width:40px; height:40px; border-radius:50%; background:rgba(0,0,0,.35); backdrop-filter:blur(3px); font-size:18px; display:grid; place-items:center; }
+  .ibtn:hover { background:rgba(0,0,0,.5); }
+  .overlay { position:absolute; inset:0; display:grid; place-items:center; background:rgba(8,12,16,.55); backdrop-filter:blur(2px); padding:16px; cursor:default; }
+  .panel { text-align:center; background:var(--card); border:1px solid var(--edge); border-radius:18px; padding:20px 22px; min-width:230px; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .panel h2 { font-size:24px; margin-bottom:6px; }
+  .panel p { color:var(--muted); line-height:1.55; }
+  .panel p b { color:var(--text); font-size:20px; }
+  .medal { font-size:44px; line-height:1.2; }
+  .medalname { font-size:13px; color:var(--muted); margin-bottom:4px; }
+  .newrec { color:#ffd54a; font-weight:700; margin-top:6px; }
+  .ovbtns { display:grid; gap:8px; margin-top:14px; }
+  .ovbtns button { padding:12px; border-radius:12px; background:rgba(255,255,255,.1); font-weight:600; }
+  .ovbtns button.main { background:var(--play); color:#1b1300; font-weight:800; }
+  .pill { position:absolute; left:50%; bottom:22%; transform:translateX(-50%); background:rgba(0,0,0,.6); color:#fff; padding:10px 18px; border-radius:999px; font-size:15px; white-space:nowrap; pointer-events:none; animation:bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateX(-50%) translateY(-5px); } }
+  .hint { text-align:center; color:var(--muted); font-size:12px; line-height:1.5; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ======= МЕНЮ ======= -->
+  <section id="menu">
+    <div class="top">
+      <a id="backLink" href="index.html" hidden>← В центр игр</a>
+      <h1>🐦 SkyHop</h1>
+    </div>
+    <div class="card">
+      <h3>Сложность</h3>
+      <div class="seg" id="diffSeg">
+        <button type="button" data-diff="easy">🙂 Легко<small>широкий проход</small></button>
+        <button type="button" data-diff="normal">😎 Нормально<small>классика</small></button>
+        <button type="button" data-diff="hard">😈 Сложно<small>узко и быстро</small></button>
+      </div>
+
+      <h3>Тема</h3>
+      <div class="seg" id="themeSeg">
+        <button type="button" data-theme="day">☀️ День</button>
+        <button type="button" data-theme="sunset">🌅 Закат</button>
+        <button type="button" data-theme="night">🌙 Ночь</button>
+      </div>
+
+      <h3>Цвет птички</h3>
+      <div class="swatches" id="birdSw"></div>
+
+      <h3>Звук и вибрация</h3>
+      <div class="seg" id="soundSeg">
+        <button type="button" data-v="1">🔊 Включены</button>
+        <button type="button" data-v="0">🔇 Выключены</button>
+      </div>
+
+      <div class="previewbox"><canvas id="preview" aria-label="Предпросмотр"></canvas></div>
+      <div class="recinfo" id="recInfo"></div>
+      <button type="button" class="play" id="playBtn">▶ Играть</button>
+    </div>
+  </section>
+
+  <!-- ======= ИГРА ======= -->
+  <section id="game" class="gamewrap" hidden>
+    <div class="stage" id="stage">
+      <canvas id="board"></canvas>
+      <div class="topbtns">
+        <button type="button" class="ibtn" id="pauseBtn" aria-label="Пауза">⏸</button>
+        <button type="button" class="ibtn" id="menuBtn" aria-label="Настройки">⚙️</button>
+      </div>
+      <div class="pill" id="readyHint">Нажми, чтобы взмахнуть крыльями</div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="panel">
+          <h2 id="ovTitle"></h2>
+          <div id="ovBody"></div>
+          <div class="ovbtns" id="ovBtns"></div>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Пробел / ↑ / W / клик / касание — взмах · P — пауза · R — заново · M — настройки</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  /* ---------- параметры игры ---------- */
+  const W = 360, H = 640, GROUND_H = 96, GY = H - GROUND_H;       // логическое поле 360×640
+  const BX = 100, BR = 13, PW = 58;                                  // x птички, радиус хитбокса, ширина трубы
+  const GRAV = 1400, FLAP = -400, VMAX = 720, STEP = 1 / 120;        // физика (пиксели и секунды)
+  const DIFFS = {
+    easy:   { gap: 180, speed: 135, space: 215, shift: .9 },
+    normal: { gap: 152, speed: 155, space: 205, shift: .8 },
+    hard:   { gap: 128, speed: 182, space: 195, shift: .65 }
+  };
+  const MEDALS = [[40, '💎', 'Платина'], [30, '🥇', 'Золото'], [20, '🥈', 'Серебро'], [10, '🥉', 'Бронза']];
+  const BIRD_COLORS = ['#ffd54a', '#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#b197fc'];
+  const HEX = /^#[0-9a-f]{6}$/i;
+
+  const THEMES = {
+    day: {
+      sky: ['#5ec2f2', '#c9eefc'], far: '#9bd9a8', near: '#6cc57a', cloud: 'rgba(255,255,255,.92)',
+      pipe: '#58bf4f', pipeLight: '#8fe07f', pipeDark: '#2f7d32', pipeEdge: '#1f5a22',
+      ground: '#e0c97f', groundStripe: '#cfb56a', dirt: '#b99655', grass: '#6cc57a'
+    },
+    sunset: {
+      sky: ['#3d2b72', '#ff7e5f', '#ffd29a'], far: '#8a4f7d', near: '#5e3366', cloud: 'rgba(255,210,190,.55)',
+      pipe: '#e0803a', pipeLight: '#f6b26b', pipeDark: '#a2521c', pipeEdge: '#6e3410',
+      ground: '#c58b5a', groundStripe: '#b57a4a', dirt: '#8a5a38', grass: '#8a4f7d'
+    },
+    night: {
+      sky: ['#070b1f', '#1f2d63'], far: '#1d2b53', near: '#141f40', cloud: 'rgba(120,140,200,.22)',
+      pipe: '#2fa4a0', pipeLight: '#55d6d0', pipeDark: '#17615e', pipeEdge: '#0d3d3b',
+      ground: '#454a70', groundStripe: '#3b4060', dirt: '#2a2e47', grass: '#2f3a68'
+    }
+  };
+
+  const S = Object.assign({ diff: 'normal', theme: 'day', bird: '#ffd54a', sound: true }, store.get('flappy-settings', {}));
+  if (!DIFFS[S.diff]) S.diff = 'normal';
+  if (!THEMES[S.theme]) S.theme = 'day';
+  if (!HEX.test(S.bird)) S.bird = '#ffd54a';
+  S.sound = S.sound !== false;
+
+  /* ---------- цвета ---------- */
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const mix = (h, t, a) => { const A = rgb(h), B = rgb(t); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+  const shade = (h, a) => a < 0 ? mix(h, '#000000', -a) : mix(h, '#ffffff', a);
+
+  /* ---------- звук и вибрация ---------- */
+  let ac;
+  function tone(f, d = .1, t0 = 0, type = 'sine', vol = .09, f2) {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+    } catch {}
+  }
+  const sfx = {
+    flap: () => tone(380, .11, 0, 'sine', .08, 640),
+    score: () => { tone(880, .08); tone(1175, .12, .07); },
+    hit: () => { tone(180, .22, 0, 'sawtooth', .1, 60); },
+    die: () => [330, 262, 196].forEach((f, i) => tone(f, .2, .12 + i * .13, 'triangle')),
+    best: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, i * .1))
+  };
+  const vibrate = ms => { if (S.sound && navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } };
+
+  /* ---------- рисование: фон ---------- */
+  const STARS = Array.from({ length: 46 }, () => ({ x: rand(0, W), y: rand(0, GY - 120), r: rand(.6, 1.8), p: rand(0, TAU) }));
+  const CLOUDS = Array.from({ length: 6 }, (_, i) => ({ x: i * 90 + rand(0, 40), y: rand(60, 300), s: rand(.7, 1.3), v: rand(.07, .16) }));
+
+  function hills(c, base, amp, f, off, color) {
+    c.fillStyle = color; c.beginPath(); c.moveTo(0, GY);
+    for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, base + Math.sin((x + off) * f) * amp + Math.sin((x + off) * f * 2.3 + 1.7) * amp * .4);
+    c.lineTo(W + 8, GY); c.closePath(); c.fill();
+  }
+  function cloud(c, x, y, s) {
+    c.beginPath();
+    c.arc(x, y, 16 * s, 0, TAU); c.arc(x + 20 * s, y - 8 * s, 20 * s, 0, TAU); c.arc(x + 42 * s, y, 16 * s, 0, TAU);
+    c.rect(x, y, 42 * s, 16 * s); c.fill();
+  }
+
+  function drawBackground(c, T, name, scroll, t) {
+    const g = c.createLinearGradient(0, 0, 0, GY);
+    T.sky.forEach((col, i) => g.addColorStop(i / (T.sky.length - 1), col));
+    c.fillStyle = g; c.fillRect(0, 0, W, GY + 2);
+
+    if (name === 'night') {
+      for (const s of STARS) { c.globalAlpha = .45 + .55 * Math.sin(t * 2 + s.p) ** 2; c.fillStyle = '#fff'; c.beginPath(); c.arc(s.x, s.y, s.r, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+      c.fillStyle = '#f4f1c9'; c.beginPath(); c.arc(285, 110, 28, 0, TAU); c.fill();
+      c.fillStyle = '#1f2d63'; c.beginPath(); c.arc(296, 102, 25, 0, TAU); c.fill();
+    } else if (name === 'day') {
+      c.fillStyle = 'rgba(255,244,176,.25)'; c.beginPath(); c.arc(290, 105, 58, 0, TAU); c.fill();
+      c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(290, 105, 34, 0, TAU); c.fill();
+    } else {
+      c.fillStyle = 'rgba(255,214,125,.25)'; c.beginPath(); c.arc(W / 2, GY - 130, 105, 0, TAU); c.fill();
+      c.fillStyle = '#ffd27d'; c.beginPath(); c.arc(W / 2, GY - 130, 66, 0, TAU); c.fill();
+    }
+
+    c.fillStyle = T.cloud;
+    for (const cl of CLOUDS) { const x = ((cl.x - scroll * cl.v) % (W + 140) + W + 140) % (W + 140) - 70; cloud(c, x, cl.y, cl.s); }
+    hills(c, GY - 70, 26, .012, scroll * .12, T.far);
+    hills(c, GY - 34, 18, .02, scroll * .3, T.near);
+  }
+
+  function drawGround(c, T, scroll) {
+    c.fillStyle = T.dirt; c.fillRect(0, GY, W, GROUND_H);
+    c.fillStyle = T.ground; c.fillRect(0, GY + 12, W, GROUND_H - 12);
+    c.fillStyle = T.groundStripe;
+    const off = scroll % 28;
+    for (let x = -28 - off; x < W + 28; x += 28) { c.beginPath(); c.moveTo(x, GY + 12); c.lineTo(x + 14, GY + 12); c.lineTo(x + 2, GY + 34); c.lineTo(x - 12, GY + 34); c.fill(); }
+    c.fillStyle = T.grass; c.fillRect(0, GY, W, 12);
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, GY + 12, W, 3);
+  }
+
+  function drawPipe(c, T, x, gapY, gap) {
+    const top = gapY - gap / 2, bot = gapY + gap / 2, capH = 26, ex = 5;
+    c.save(); c.translate(x, 0);
+    const body = c.createLinearGradient(0, 0, PW, 0);
+    body.addColorStop(0, T.pipeDark); body.addColorStop(.3, T.pipe); body.addColorStop(.55, T.pipeLight); body.addColorStop(1, T.pipeDark);
+    const cap = c.createLinearGradient(-ex, 0, PW + ex, 0);
+    cap.addColorStop(0, T.pipeDark); cap.addColorStop(.3, T.pipe); cap.addColorStop(.55, T.pipeLight); cap.addColorStop(1, T.pipeDark);
+    c.lineWidth = 3; c.strokeStyle = T.pipeEdge;
+    c.fillStyle = body;
+    c.fillRect(0, -6, PW, top + 6 - capH); c.strokeRect(0, -6, PW, top + 6 - capH);
+    c.fillRect(0, bot + capH, PW, GY - bot - capH + 4); c.strokeRect(0, bot + capH, PW, GY - bot - capH + 4);
+    c.fillStyle = cap;
+    c.beginPath(); c.roundRect ? c.roundRect(-ex, top - capH, PW + ex * 2, capH, 5) : c.rect(-ex, top - capH, PW + ex * 2, capH); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect ? c.roundRect(-ex, bot, PW + ex * 2, capH, 5) : c.rect(-ex, bot, PW + ex * 2, capH); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  function drawBird(c, x, y, rot, color, wing, scale = 1) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(scale, scale);
+    const dark = shade(color, -.4);
+    c.fillStyle = shade(color, -.2); c.beginPath(); c.moveTo(-14, -2); c.lineTo(-24, -7); c.lineTo(-23, 5); c.closePath(); c.fill();   // хвост
+    c.lineWidth = 2.5; c.strokeStyle = dark;
+    c.fillStyle = color; c.beginPath(); c.ellipse(0, 0, 18, 14, 0, 0, TAU); c.fill(); c.stroke();                                      // тело
+    c.fillStyle = shade(color, .55); c.beginPath(); c.ellipse(3, 6, 11, 6, 0, 0, TAU); c.fill();                                       // брюшко
+    c.save(); c.translate(-5, 2); c.rotate(Math.sin(wing) * .75 - .15);                                                                // крыло
+    c.fillStyle = shade(color, -.15); c.strokeStyle = dark; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(-2, 0, 10, 6, 0, 0, TAU); c.fill(); c.stroke(); c.restore();
+    c.fillStyle = '#fff'; c.strokeStyle = '#222'; c.lineWidth = 1.5; c.beginPath(); c.arc(8, -5, 5.5, 0, TAU); c.fill(); c.stroke();      // глаз
+    c.fillStyle = '#111'; c.beginPath(); c.arc(9.8, -5, 2.4, 0, TAU); c.fill();
+    c.fillStyle = '#ff8a2a'; c.strokeStyle = '#a24a00'; c.lineWidth = 1.5;                                                             // клюв
+    c.beginPath(); c.ellipse(17, 3, 7, 3.6, .05, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  /* ---------- меню ---------- */
+  const bestKey = () => `flappy-best-${S.diff}`;
+  const getBest = () => Number(store.get(bestKey(), 0)) || 0;
+  const markActive = (sel, test) => document.querySelectorAll(sel + ' > *').forEach(b => b.classList.toggle('active', test(b)));
+
+  function buildPicks() {
+    const box = $('birdSw');
+    for (const col of BIRD_COLORS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.style.background = col; b.dataset.c = col; b.setAttribute('aria-label', col);
+      box.append(b);
+    }
+    const inp = document.createElement('input'); inp.type = 'color'; inp.title = 'Свой цвет';
+    inp.oninput = () => { S.bird = inp.value; refreshMenu(); };
+    box.append(inp);
+  }
+
+  const pv = $('preview'), pc = pv.getContext('2d');
+  function drawPreview() {
+    const d = Math.min(window.devicePixelRatio || 1, 2.5), k = 300 / W;
+    pv.width = Math.round(300 * d); pv.height = Math.round(150 * d);
+    pc.setTransform(d * k, 0, 0, d * k, 0, -d * k * (H - 180));
+    const T = THEMES[S.theme];
+    drawBackground(pc, T, S.theme, 40, 0);
+    drawPipe(pc, T, 236, GY - 50 - DIFFS[S.diff].gap / 2, DIFFS[S.diff].gap);
+    drawGround(pc, T, 0);
+    drawBird(pc, 110, GY - 70, -.2, S.bird, 1.2);
+  }
+
+  function refreshMenu() {
+    markActive('#diffSeg', b => b.dataset.diff === S.diff);
+    markActive('#themeSeg', b => b.dataset.theme === S.theme);
+    markActive('#soundSeg', b => (b.dataset.v === '1') === S.sound);
+    document.querySelectorAll('#birdSw .sw').forEach(b => b.classList.toggle('active', b.dataset.c === S.bird));
+    $('birdSw').querySelector('input').value = S.bird;
+    $('recInfo').innerHTML = `Твой рекорд (${{ easy: 'легко', normal: 'нормально', hard: 'сложно' }[S.diff]}): <b>${getBest()}</b>`;
+    drawPreview();
+    store.set('flappy-settings', S);
+  }
+  const pick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b); refreshMenu(); b.blur(); } });
+  pick('diffSeg', b => S.diff = b.dataset.diff);
+  pick('themeSeg', b => S.theme = b.dataset.theme);
+  pick('soundSeg', b => { S.sound = b.dataset.v === '1'; sfx.score(); });
+  pick('birdSw', b => { if (b.dataset.c) S.bird = b.dataset.c; });
+
+  /* ---------- игра ---------- */
+  const cv = $('board'), c = cv.getContext('2d');
+  let G = null, best = 0, inGame = false, now = 0, lastT = 0, K = 1;
+
+  function resize() {
+    const r = cv.getBoundingClientRect(), cssW = r.width || W;
+    const d = Math.min(window.devicePixelRatio || 1, 3);
+    K = cssW / W * d;
+    cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+  }
+
+  const BIRD_Y0 = H * .42;
+
+  function resetGame() {
+    best = getBest();
+    G = { state: 'ready', t: 0, y: BIRD_Y0, vy: 0, rot: 0, wing: 0, flapT: 0, scroll: 0, pipes: [], score: 0, acc: 0,
+          particles: [], shake: 0, flash: 0, landed: 0, newRecord: false, overAt: 0 };
+    setOverlay('ready'); setPauseIcon();
+  }
+
+  function addPipe(x, gapY) { G.pipes.push({ x, gapY, passed: false }); }
+
+  function spawnPipes() {
+    const D = DIFFS[S.diff], last = G.pipes[G.pipes.length - 1];
+    if (!last) { addPipe(W + 90, H * .42); return; }
+    if (last.x + D.space < W + 30) {
+      const maxShift = D.gap * D.shift, lo = 78 + D.gap / 2, hi = GY - 70 - D.gap / 2;
+      const gy = clamp(last.gapY + rand(-maxShift, maxShift), lo, hi);
+      addPipe(last.x + D.space, gy);
+    }
+  }
+
+  function circleRect(cx, cy, r, rx, ry, rw, rh) {
+    const nx = clamp(cx, rx, rx + rw), ny = clamp(cy, ry, ry + rh);
+    return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r;
+  }
+
+  function flap() {
+    if (!G) return;
+    if (G.state === 'ready') { G.state = 'playing'; setOverlay(null); }
+    else if (G.state !== 'playing') return;
+    G.vy = FLAP; G.flapT = .28; sfx.flap();
+    for (let i = 0; i < 3; i++) G.particles.push({ x: BX - 14, y: G.y + 6, vx: rand(-70, -25), vy: rand(10, 50), life: .35, t: 0, r: rand(2, 4), color: 'rgba(255,255,255,.7)', puff: true });
+  }
+
+  function hit(byGround) {
+    G.state = 'dying'; G.landed = 0;
+    if (byGround) G.vy = 0; else G.vy = Math.max(G.vy, -140);
+    G.shake = 1; G.flash = .85;
+    for (let i = 0; i < 14; i++) G.particles.push({ x: BX, y: G.y, vx: rand(-200, 200), vy: rand(-240, 40), life: rand(.5, 1), t: 0, r: rand(2, 4.5), color: i % 2 ? S.bird : shade(S.bird, .4) });
+    sfx.hit(); vibrate(90);
+    if (G.score > best) { best = G.score; G.newRecord = true; store.set(bestKey(), best); }
+  }
+
+  function step(dt) {
+    const D = DIFFS[S.diff];
+    if (G.state === 'playing') {
+      const speed = D.speed + Math.min(45, G.score * 1.6);
+      G.scroll += speed * dt;
+      for (const p of G.pipes) p.x -= speed * dt;
+      G.pipes = G.pipes.filter(p => p.x > -PW - 20);
+      spawnPipes();
+      for (const p of G.pipes) {
+        if (!p.passed && p.x + PW / 2 < BX) {
+          p.passed = true; G.score++; sfx.score();
+        }
+      }
+    }
+    G.vy = Math.min(VMAX, G.vy + GRAV * dt);
+    G.y += G.vy * dt;
+    if (G.y < BR) { G.y = BR; if (G.vy < 0) G.vy = 0; }
+    G.rot += (clamp(G.vy / 520, -.5, 1.3) - G.rot) * Math.min(1, dt * 14);
+
+    if (G.state === 'playing') {
+      const half = D.gap / 2;
+      for (const p of G.pipes) {
+        if (p.x > BX + BR + 6 || p.x + PW < BX - BR - 6) continue;
+        const top = p.gapY - half, bot = p.gapY + half;
+        // тело трубы и более широкая шляпка у проёма
+        if (circleRect(BX, G.y, BR, p.x, -10, PW, top + 10) || circleRect(BX, G.y, BR, p.x - 5, top - 26, PW + 10, 26) ||
+            circleRect(BX, G.y, BR, p.x, bot, PW, GY - bot) || circleRect(BX, G.y, BR, p.x - 5, bot, PW + 10, 26)) { hit(false); break; }
+      }
+      if (G.state === 'playing' && G.y + BR >= GY) { G.y = GY - BR; hit(true); }
+    } else if (G.state === 'dying' && G.y + BR >= GY) {
+      G.y = GY - BR; G.vy = 0;
+    }
+  }
+
+  function update(dt) {
+    G.t += dt;
+    for (const p of G.particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.puff) p.vy += 600 * dt; }
+    G.particles = G.particles.filter(p => p.t < p.life);
+    G.shake = Math.max(0, G.shake - dt * 3); G.flash = Math.max(0, G.flash - dt * 3);
+    G.flapT = Math.max(0, G.flapT - dt);
+    G.wing += dt * (G.flapT > 0 ? 34 : (G.state === 'ready' ? 14 : 9));
+
+    if (G.state === 'ready') {
+      G.y = BIRD_Y0 + Math.sin(G.t * 4.5) * 8; G.rot = Math.sin(G.t * 4.5 + 1) * .08; G.scroll += 70 * dt;
+    } else if (G.state === 'playing' || G.state === 'dying') {
+      G.acc += Math.min(dt, .1);
+      while (G.acc >= STEP) { step(STEP); G.acc -= STEP; }
+      if (G.state === 'dying' && G.y + BR >= GY - .5) {
+        G.landed += dt;
+        if (G.landed > .45) { G.state = 'over'; finishRound(); }
+      }
+    }
+  }
+
+  function finishRound() {
+    if (G.newRecord) sfx.best(); else sfx.die();
+    G.overAt = now; setOverlay('over');
+  }
+
+  /* ---------- отрисовка кадра ---------- */
+  function outlinedText(text, x, y, size, fill) {
+    c.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    c.lineJoin = 'round'; c.lineWidth = size * .14; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(text, x, y);
+    c.fillStyle = fill; c.fillText(text, x, y);
+  }
+
+  function render() {
+    const T = THEMES[S.theme];
+    c.setTransform(K, 0, 0, K, 0, 0);
+    c.save();
+    if (G.shake > 0) c.translate(rand(-1, 1) * G.shake * 7, rand(-1, 1) * G.shake * 7);
+    drawBackground(c, T, S.theme, G.scroll, G.t);
+    const D = DIFFS[S.diff];
+    for (const p of G.pipes) drawPipe(c, T, p.x, p.gapY, D.gap);
+    drawGround(c, T, G.scroll);
+    for (const p of G.particles) {
+      c.globalAlpha = clamp(1 - p.t / p.life, 0, 1) * (p.puff ? .8 : 1); c.fillStyle = p.color;
+      c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+    drawBird(c, BX, G.y, G.rot, S.bird, G.wing);
+    c.restore();
+
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    if (G.state !== 'over') {
+      outlinedText(String(G.score), W / 2, 96, 56, '#fff');
+    }
+    c.textAlign = 'left';
+    const beating = G.score > 0 && G.score > best && G.state !== 'ready';
+    outlinedText((beating ? '🏆 Новый рекорд ' : 'Рекорд ') + Math.max(best, G.score), 12, 30, 16, beating ? '#ffd54a' : '#fff');
+    if (G.flash > 0) { c.fillStyle = `rgba(255,255,255,${G.flash * .6})`; c.fillRect(0, 0, W, H); }
+  }
+
+  /* ---------- оверлей ---------- */
+  function setOverlay(kind) {
+    const ov = $('overlay');
+    $('readyHint').hidden = kind !== 'ready';
+    if (!kind || kind === 'ready') { ov.hidden = true; return; }
+    ov.hidden = false;
+    const btns = $('ovBtns'); btns.replaceChildren();
+    const add = (text, fn, main) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.onclick = e => { e.stopPropagation(); fn(); }; btns.append(b); };
+    if (kind === 'paused') {
+      $('ovTitle').textContent = 'Пауза';
+      $('ovBody').innerHTML = '<p>Нажми «Продолжить» или P.</p>';
+      add('▶ Продолжить', togglePause, true); add('🔄 Заново', resetGame); add('⚙️ Настройки', openMenu);
+    } else {
+      const m = MEDALS.find(x => G.score >= x[0]);
+      $('ovTitle').textContent = 'Игра окончена';
+      $('ovBody').innerHTML =
+        (m ? `<div class="medal">${m[1]}</div><div class="medalname">${m[2]}</div>` : '') +
+        `<p>Счёт: <b>${G.score}</b><br>Рекорд: <b>${best}</b></p>` + (G.newRecord ? '<div class="newrec">🏆 Новый рекорд!</div>' : '');
+      add('🔄 Играть снова', resetGame, true); add('⚙️ Настройки', openMenu);
+    }
+  }
+
+  function setPauseIcon() { $('pauseBtn').textContent = G && G.state === 'paused' ? '▶' : '⏸'; }
+  function togglePause() {
+    if (!G) return;
+    if (G.state === 'playing') { G.pausedFrom = 'playing'; G.state = 'paused'; setOverlay('paused'); }
+    else if (G.state === 'paused') { G.state = G.pausedFrom || 'playing'; setOverlay(null); }
+    setPauseIcon();
+  }
+
+  function openGame() { $('menu').hidden = true; $('game').hidden = false; inGame = true; resize(); resetGame(); }
+  function openMenu() { inGame = false; $('game').hidden = true; $('menu').hidden = false; refreshMenu(); }
+
+  /* ---------- цикл ---------- */
+  function frame(ts) {
+    now = ts / 1000;
+    const dt = Math.min(.1, now - lastT); lastT = now;
+    if (inGame && G) { if (G.state !== 'paused') update(dt); render(); }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- управление ---------- */
+  const stage = $('stage');
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('.overlay .panel, .topbtns')) return;
+    e.preventDefault(); flap();
+  });
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+
+  document.addEventListener('keydown', e => {
+    if (!inGame || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault(); if (e.repeat) return;
+      if (G.state === 'over') { if (now - G.overAt > .5) resetGame(); } else flap();
+    } else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    else if (e.code === 'KeyR') resetGame();
+    else if (e.code === 'KeyM') openMenu();
+    else if (e.code === 'Enter' && G.state === 'over' && !e.target.closest('button') && now - G.overAt > .5) resetGame();
+  });
+
+  $('playBtn').onclick = openGame;
+  $('pauseBtn').onclick = e => { e.stopPropagation(); togglePause(); $('pauseBtn').blur(); };
+  $('menuBtn').onclick = e => { e.stopPropagation(); openMenu(); };
+  window.addEventListener('blur', () => { if (inGame && G && G.state === 'playing') togglePause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && inGame && G && G.state === 'playing') togglePause(); });
+  window.addEventListener('resize', () => { if (inGame) resize(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (inGame) resize(); }, 250));
+  if ('ResizeObserver' in window) new ResizeObserver(() => { if (inGame) resize(); }).observe(stage);
+  try { if (document.referrer && new URL(document.referrer).origin === location.origin) $('backLink').hidden = false; } catch {}
+
+  buildPicks();
+  refreshMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
