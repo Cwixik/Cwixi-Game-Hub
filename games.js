@@ -29,7 +29,7 @@ window.GAMES = [
     url: "racer.html",
     icon: "🏎️",
     color: "#6c7cff",
-    description: "Гонка по четырем полосам: Классический город, Космос, Пустыня и Vice City"
+    description: "Гонка по четырем полосам: город, космос, пустыня и vice city"
   },
   {
     title: "Tic-Tac-Toe",
