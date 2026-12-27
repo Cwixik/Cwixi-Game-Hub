@@ -29,7 +29,7 @@ window.GAMES = [
     url: "racer.html",
     icon: "🏎️",
     color: "#6c7cff",
-    description: "Гонка по трём полосам: космос, пустыня, Vice City"
+    description: "Гонка по четырем полосам: Классический город, Космос, Пустыня и Vice City"
   },
   {
     title: "Tic-Tac-Toe",
@@ -50,6 +50,6 @@ window.GAMES = [
     url: "flappy.html",
     icon: "🐦",
     color: "#f59f00",
-    description: "Лети между трубами, набирай очки и бей рекорд. Подходит для телефона"
+    description: "Лети между трубами, набирай очки и бей свой рекорд"
   }
 ];
