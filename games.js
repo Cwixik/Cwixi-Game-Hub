@@ -29,7 +29,7 @@ window.GAMES = [
     url: "racer.html",
     icon: "🏎️",
     color: "#6c7cff",
-    description: "Гонка по трём полосам: космос, пустыня, Vice City"
+    description: "Гонка по трём полосам: город, космос, пустыня, Vice City"
   },
   {
     title: "Tic-Tac-Toe",
@@ -43,20 +43,20 @@ window.GAMES = [
     url: "snake.html",
     icon: "🐍",
     color: "#43a047",
-    description: "Классическая змейка: размер поля, скорость, цвета и еда на выбор"
+    description: "Классическая змейка"
   },
   {
     title: "SkyHop",
     url: "flappy.html",
     icon: "🐦",
     color: "#f59f00",
-    description: "Лети между трубами, набирай очки и бей рекорд. Подходит для телефона"
+    description: "Лети между трубами, набирай очки и бей рекорд"
   },
   {
     title: "Ping-Pong",
     url: "pong.html",
     icon: "🏓",
     color: "#00acc1",
-    description: "Пинг-понг: вдвоём или против бота, мяч ускоряется. Три темы и свои цвета"
+    description: "Пинг-понг: вдвоём или против бота, где мяч ускоряется"
   }
 ];
