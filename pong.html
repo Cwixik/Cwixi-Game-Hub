@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ping-Pong</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;transition:background .25s,color .25s;-webkit-user-select:none;user-select:none}
+body[data-theme=light]{--bg:#eef1f7;--card:#ffffff;--text:#1b2236;--muted:#6b7490;--line:#d9deea;--btn:#e8ecf5;--accent:#4c8dff;--shadow:0 10px 30px rgba(30,40,80,.12)}
+body[data-theme=dark]{--bg:#0f1218;--card:#181c26;--text:#e9edf7;--muted:#8f98b3;--line:#2a3042;--btn:#232940;--accent:#4c8dff;--shadow:0 10px 30px rgba(0,0,0,.4)}
+body[data-theme=neon]{--bg:#06020e;--card:#0d0720;--text:#f3eaff;--muted:#a58fd6;--line:#3a1d7a;--btn:#1a0f3a;--accent:#00e5ff;--shadow:0 0 28px rgba(0,229,255,.22),0 0 2px #00e5ff}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+h1{margin:0 0 4px;font-size:26px}
+.sub{margin:0 0 12px;color:var(--muted);font-size:14px}
+#pv{display:block;width:100%;height:auto;border-radius:12px;margin-bottom:14px;border:1px solid var(--line)}
+.grp{margin-bottom:12px}
+.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:70px;padding:10px 8px;border-radius:10px;border:2px solid transparent;background:var(--btn);font-weight:600;font-size:14px}
+.seg button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+body[data-theme=neon] .seg button.on{box-shadow:0 0 12px rgba(0,229,255,.5)}
+.cols{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.cols .sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+.cols .sw.on{outline:3px solid var(--accent);outline-offset:2px}
+.cols label{width:30px;height:30px;border-radius:50%;border:2px dashed var(--muted);display:grid;place-items:center;font-size:14px;position:relative;overflow:hidden;cursor:pointer}
+.cols label input{position:absolute;inset:-6px;width:50px;height:50px;opacity:0;cursor:pointer}
+.row2{display:grid;grid-template-columns:1fr;gap:10px}
+.main{width:100%;margin-top:6px;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#04101f;font-weight:800;font-size:18px}
+.hint{margin:12px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45}
+#game{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px}
+#top{display:flex;align-items:center;gap:6px;width:100%;max-width:1100px}
+#top button{border:1px solid var(--line);background:var(--btn);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:600;white-space:nowrap}
+#info{flex:1;text-align:center;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
+#cv{display:block;touch-action:none}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:10px}
+#ov h2{margin:0;font-size:clamp(20px,5vw,34px)}
+#ov p{margin:0;opacity:.85;font-size:clamp(12px,2.6vw,16px)}
+#ov .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#ov button{padding:10px 18px;border-radius:10px;border:0;background:#fff;color:#111;font-weight:700;font-size:15px}
+#ov button.alt{background:rgba(255,255,255,.18);color:#fff}
+</style>
+</head>
+<body data-theme="dark">
+
+<main id="menu" class="wrap">
+  <div class="card">
+    <h1>🏓 Ping-Pong</h1>
+    <p class="sub">Отбивай мяч — он ускоряется со временем, поэтому игра не бесконечна</p>
+    <canvas id="pv" width="640" height="360"></canvas>
+
+    <div class="grp"><div class="lbl">Режим</div>
+      <div class="seg" data-key="mode">
+        <button type="button" data-v="2p">👥 Вдвоём</button>
+        <button type="button" data-v="bot">🤖 Против бота</button>
+      </div>
+    </div>
+    <div class="grp" id="diffGrp"><div class="lbl">Сложность бота</div>
+      <div class="seg" data-key="diff">
+        <button type="button" data-v="easy">Лёгкая</button>
+        <button type="button" data-v="normal">Нормальная</button>
+        <button type="button" data-v="hard">Сложная</button>
+      </div>
+    </div>
+    <div class="grp"><div class="lbl">Играть до</div>
+      <div class="seg" data-key="goal">
+        <button type="button" data-v="3">3 очков</button>
+        <button type="button" data-v="5">5 очков</button>
+        <button type="button" data-v="10">10 очков</button>
+        <button type="button" data-v="0">∞ до выхода</button>
+      </div>
+    </div>
+    <div class="grp"><div class="lbl">Тема поля</div>
+      <div class="seg" data-key="theme">
+        <button type="button" data-v="light">☀️ Светлая</button>
+        <button type="button" data-v="dark">🌙 Тёмная</button>
+        <button type="button" data-v="neon">💜 Неоновая</button>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="grp"><div class="lbl">Цвет мяча</div><div class="cols" data-key="ball"></div></div>
+      <div class="grp"><div class="lbl" id="l1">Левая плита</div><div class="cols" data-key="c1"></div></div>
+      <div class="grp"><div class="lbl" id="l2">Правая плита</div><div class="cols" data-key="c2"></div></div>
+    </div>
+    <button type="button" class="main" id="startBtn">▶ Играть</button>
+    <p class="hint" id="menuHint"></p>
+  </div>
+</main>
+
+<section id="game" hidden>
+  <div id="top">
+    <button type="button" id="pauseBtn">⏸ Пауза</button>
+    <div id="info"></div>
+    <button type="button" id="soundBtn" title="Звук">🔊</button>
+    <button type="button" id="fsBtn" title="На весь экран">⛶</button>
+    <button type="button" id="exitBtn">Выйти</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="ov" hidden></div>
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Константы ---------- */
+  const W = 800, H = 450;          // логические размеры поля
+  const PW = 12, PH = 88;          // плита: ширина и высота
+  const PX = 26;                   // отступ плиты от края
+  const BR = 9;                    // радиус мяча
+  const STEP = 1 / 120;            // фиксированный шаг физики
+  const BASE_SPEED = 380;          // стартовая скорость мяча
+  const RAMP = 7;                  // прибавка скорости в секунду игры
+  const MAX_SPEED = 1200;
+  const KEY_SPEED = 560;           // скорость плиты с клавиатуры
+  const TOUCH_SPEED = 1900;        // как быстро плита догоняет палец/мышь
+  const DIFF = {
+    easy:   { spd: 260, err: 60, react: .16, predict: false, name: 'лёгкий' },
+    normal: { spd: 430, err: 26, react: .09, predict: true,  name: 'нормальный' },
+    hard:   { spd: 700, err: 7,  react: .03, predict: true,  name: 'сложный' }
+  };
+  const PRESET = ['#4c8dff', '#ff4d6d', '#2ecc71', '#ff9f1c', '#a855f7', '#00e5ff', '#ffffff', '#111111'];
+  const TH = {
+    light: { bg: '#f3f5fa', line: 'rgba(30,40,70,.30)', text: 'rgba(30,40,70,.75)', glow: false, outline: 'rgba(0,0,0,.35)' },
+    dark:  { bg: '#10131a', line: 'rgba(255,255,255,.24)', text: 'rgba(255,255,255,.7)', glow: false, outline: null },
+    neon:  { bg: '#07030f', line: '#00e5ff', text: 'rgba(255,255,255,.8)', glow: true, outline: null }
+  };
+
+  /* ---------- Настройки ---------- */
+  const DEF = { mode: 'bot', diff: 'normal', goal: 5, theme: 'dark', ball: '#ff9f1c', c1: '#4c8dff', c2: '#ff4d6d', sound: true };
+  let cfg = Object.assign({}, DEF);
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('pong-cfg')) || {}); } catch (e) {}
+  if (!['2p', 'bot'].includes(cfg.mode)) cfg.mode = DEF.mode;
+  if (!DIFF[cfg.diff]) cfg.diff = DEF.diff;
+  if (![0, 3, 5, 10].includes(Number(cfg.goal))) cfg.goal = DEF.goal;
+  cfg.goal = Number(cfg.goal);
+  if (!TH[cfg.theme]) cfg.theme = DEF.theme;
+  ['ball', 'c1', 'c2'].forEach(k => { if (!/^#[0-9a-f]{6}$/i.test(cfg[k])) cfg[k] = DEF[k]; });
+  const save = () => { try { localStorage.setItem('pong-cfg', JSON.stringify(cfg)); } catch (e) {} };
+
+  /* ---------- Меню ---------- */
+  function syncMenu() {
+    document.body.dataset.theme = cfg.theme;
+    document.querySelectorAll('.seg').forEach(seg => {
+      const key = seg.dataset.key;
+      seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(cfg[key]) === b.dataset.v));
+    });
+    document.querySelectorAll('.cols').forEach(box => {
+      const key = box.dataset.key;
+      box.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s.dataset.c.toLowerCase() === cfg[key].toLowerCase()));
+      const inp = box.querySelector('input');
+      if (inp) inp.value = cfg[key];
+      const lab = box.querySelector('label');
+      const isPreset = PRESET.includes(cfg[key].toLowerCase());
+      lab.classList.toggle('on', !isPreset);
+      lab.style.background = isPreset ? '' : cfg[key];
+      lab.style.borderStyle = isPreset ? 'dashed' : 'solid';
+    });
+    $('diffGrp').hidden = cfg.mode !== 'bot';
+    $('l1').textContent = cfg.mode === 'bot' ? 'Твоя плита (слева)' : 'Плита игрока 1 (слева)';
+    $('l2').textContent = cfg.mode === 'bot' ? 'Плита бота (справа)' : 'Плита игрока 2 (справа)';
+    $('menuHint').innerHTML = cfg.mode === 'bot'
+      ? '<b>Управление:</b> W / S или ↑ / ↓, мышь (просто веди курсор) или палец по экрану. На телефоне лучше держать его горизонтально.'
+      : '<b>Управление:</b> игрок 1 — W / S, игрок 2 — ↑ / ↓. На телефоне: левая половина экрана — игрок 1, правая — игрок 2.';
+    $('soundBtn').textContent = cfg.sound ? '🔊' : '🔇';
+  }
+  document.querySelectorAll('.seg').forEach(seg => {
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const key = seg.dataset.key;
+      cfg[key] = key === 'goal' ? Number(b.dataset.v) : b.dataset.v;
+      save(); syncMenu();
+    });
+  });
+  document.querySelectorAll('.cols').forEach(box => {
+    const key = box.dataset.key;
+    PRESET.forEach(c => {
+      const s = document.createElement('button');
+      s.type = 'button'; s.className = 'sw'; s.dataset.c = c; s.style.background = c; s.title = c;
+      s.addEventListener('click', () => { cfg[key] = c; save(); syncMenu(); });
+      box.appendChild(s);
+    });
+    const lab = document.createElement('label');
+    lab.title = 'Свой цвет'; lab.textContent = '+';
+    const inp = document.createElement('input');
+    inp.type = 'color';
+    inp.addEventListener('input', () => { cfg[key] = inp.value; save(); syncMenu(); });
+    lab.appendChild(inp);
+    box.appendChild(lab);
+  });
+
+  /* ---------- Звук ---------- */
+  let AC = null;
+  function snd(freq, dur = .06, type = 'square', vol = .05) {
+    if (!cfg.sound) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  }
+
+  /* ---------- Рисование ---------- */
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function drawField(c, th) {
+    c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
+    if (th.glow) {
+      c.strokeStyle = 'rgba(140,70,255,.12)'; c.lineWidth = 1; c.beginPath();
+      for (let x = 50; x < W; x += 50) { c.moveTo(x, 0); c.lineTo(x, H); }
+      for (let y = 50; y < H; y += 50) { c.moveTo(0, y); c.lineTo(W, y); }
+      c.stroke();
+      c.shadowColor = '#00e5ff'; c.shadowBlur = 14;
+      c.strokeStyle = '#00e5ff'; c.lineWidth = 3;
+      c.strokeRect(1.5, 1.5, W - 3, H - 3);
+    }
+    c.setLineDash([14, 14]); c.strokeStyle = th.line; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(W / 2, 8); c.lineTo(W / 2, H - 8); c.stroke();
+    c.setLineDash([]); c.shadowBlur = 0;
+  }
+  function drawPaddle(c, th, x, cy, color, kick) {
+    if (th.glow) { c.shadowColor = color; c.shadowBlur = 20; }
+    c.fillStyle = color; rr(c, x, cy - PH / 2, PW, PH, 6); c.fill();
+    c.shadowBlur = 0;
+    if (th.outline) { c.strokeStyle = th.outline; c.lineWidth = 1.5; c.stroke(); }
+    if (kick > 0) { c.globalAlpha = kick * .55; c.fillStyle = '#fff'; rr(c, x, cy - PH / 2, PW, PH, 6); c.fill(); c.globalAlpha = 1; }
+  }
+  function drawBall(c, th, x, y, color) {
+    if (th.glow) { c.shadowColor = color; c.shadowBlur = 24; }
+    c.fillStyle = color; c.beginPath(); c.arc(x, y, BR, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    if (th.outline) { c.strokeStyle = th.outline; c.lineWidth = 1.5; c.stroke(); }
+  }
+
+  /* предпросмотр в меню */
+  const pv = $('pv'), pvc = pv.getContext('2d');
+  function drawPreview(t) {
+    const th = TH[cfg.theme];
+    pvc.setTransform(pv.width / W, 0, 0, pv.height / H, 0, 0);
+    drawField(pvc, th);
+    const bx = W / 2 + Math.sin(t * 1.25) * (W / 2 - PX - PW - BR);
+    const by = H / 2 + Math.sin(t * 2.3) * (H / 2 - BR - 10);
+    const off = (v, f) => Math.max(PH / 2, Math.min(H - PH / 2, v));
+    drawPaddle(pvc, th, PX, off(by + Math.sin(t * 3) * 12), cfg.c1, 0);
+    drawPaddle(pvc, th, W - PX - PW, off(by - Math.sin(t * 3) * 12), cfg.c2, 0);
+    drawBall(pvc, th, bx, by, cfg.ball);
+  }
+
+  /* ---------- Игра ---------- */
+  const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage'), ov = $('ov');
+  let G = null, dpr = 1;
+  const K = {};
+
+  function resize() {
+    const top = $('top');
+    const aw = Math.max(200, window.innerWidth - 16);
+    const ah = Math.max(120, window.innerHeight - top.offsetHeight - 30);
+    const w = Math.floor(Math.min(aw, ah * 16 / 9, 1100)), h = Math.floor(w * 9 / 16);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    stage.style.width = w + 'px'; stage.style.height = h + 'px';
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    top.style.width = w + 'px';
+  }
+  window.addEventListener('resize', () => { if (!$('game').hidden) resize(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (!$('game').hidden) resize(); }, 200));
+
+  function newGame() {
+    G = {
+      mode: cfg.mode, diff: cfg.diff, goal: cfg.goal,
+      s: [0, 0], pulse: [0, 0], time: 0, rally: 0, maxRally: 0,
+      state: 'count', cd: 3, first: true, paused: false, over: false,
+      p: [{ y: H / 2, py: H / 2, kick: 0 }, { y: H / 2, py: H / 2, kick: 0 }],
+      tgt: [null, null],
+      ball: { x: W / 2, y: H / 2, px: W / 2, py: H / 2, vx: 0, vy: 0 },
+      bot: { t: 0, target: H / 2, err: 0 },
+      trail: [], parts: [], acc: 0, lastInfo: ''
+    };
+    serve(Math.random() < .5 ? 1 : -1);
+    ov.hidden = true;
+    $('pauseBtn').textContent = '⏸ Пауза';
+  }
+
+  function targetSpeed() {
+    const sp = Math.min(MAX_SPEED, BASE_SPEED + RAMP * G.time) * (1 + .035 * Math.min(G.rally, 14));
+    return Math.min(MAX_SPEED, sp);
+  }
+  function setSpeed() {
+    const b = G.ball, cur = Math.hypot(b.vx, b.vy) || 1, k = targetSpeed() / cur;
+    b.vx *= k; b.vy *= k;
+  }
+  function serve(dir) {
+    const b = G.ball, a = (Math.random() * 2 - 1) * .5;
+    b.x = b.px = W / 2; b.y = b.py = H / 2;
+    b.vx = Math.cos(a) * dir; b.vy = Math.sin(a);
+    G.rally = 0;
+    setSpeed();
+    G.trail.length = 0;
+  }
+
+  function spawn(x, y, color, n, spd) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = spd * (.3 + Math.random() * .7);
+      G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .45 + Math.random() * .25, max: .7, col: color });
+    }
+  }
+
+  function hit(i) {
+    const b = G.ball, p = G.p[i], dir = i === 0 ? 1 : -1;
+    const off = Math.max(-1, Math.min(1, (b.y - p.y) / (PH / 2 + BR * .5)));
+    const ang = off * .95;
+    b.vx = Math.cos(ang) * dir; b.vy = Math.sin(ang);
+    G.rally++; G.maxRally = Math.max(G.maxRally, G.rally);
+    setSpeed();
+    p.kick = 1;
+    spawn(b.x, b.y, i === 0 ? cfg.c1 : cfg.c2, 9, 220);
+    snd(330 + Math.min(G.rally, 15) * 22, .06, 'square', .05);
+    if (i === 0 && G.mode === 'bot') G.bot.err = (Math.random() * 2 - 1) * DIFF[G.diff].err;
+  }
+
+  function point(i) {
+    G.s[i]++; G.pulse[i] = 1;
+    spawn(i === 0 ? W - 8 : 8, G.ball.y, i === 0 ? cfg.c1 : cfg.c2, 22, 340);
+    snd(i === 0 ? 520 : 440, .25, 'triangle', .07);
+    G.maxRally = Math.max(G.maxRally, G.rally);
+    if (G.goal > 0 && G.s[i] >= G.goal) { finish(i); return; }
+    G.state = 'count'; G.cd = 1.0; G.first = false;
+    serve(i === 0 ? 1 : -1);   // мяч летит к тому, кто пропустил
+  }
+
+  function botThink() {
+    const b = G.ball, d = DIFF[G.diff], bot = G.bot;
+    if (b.vx > 0 && G.state === 'play') {
+      let y = b.y;
+      if (d.predict) {
+        y = b.y + b.vy * ((W - PX - PW - BR - b.x) / b.vx);
+        const span = H - 2 * BR, m = (((y - BR) % (2 * span)) + 2 * span) % (2 * span);
+        y = BR + (m > span ? 2 * span - m : m);
+      }
+      bot.target = y + bot.err;
+    } else bot.target = H / 2;
+  }
+
+  function movePaddles(dt) {
+    const bot = G.mode === 'bot';
+    for (let i = 0; i < 2; i++) {
+      const p = G.p[i]; p.py = p.y;
+      if (i === 1 && bot) {
+        const d = DIFF[G.diff];
+        G.bot.t -= dt;
+        if (G.bot.t <= 0) { G.bot.t = d.react; botThink(); }
+        const dy = G.bot.target - p.y;
+        if (Math.abs(dy) > 3) p.y += Math.sign(dy) * Math.min(Math.abs(dy), d.spd * dt);
+      } else {
+        let dir = 0;
+        if (i === 0) dir = (K.KeyW || (bot && K.ArrowUp)) ? -1 : (K.KeyS || (bot && K.ArrowDown)) ? 1 : 0;
+        else dir = K.ArrowUp ? -1 : K.ArrowDown ? 1 : 0;
+        if (dir) { p.y += dir * KEY_SPEED * dt; G.tgt[i] = null; }
+        else if (G.tgt[i] != null) {
+          const d = G.tgt[i] - p.y, m = TOUCH_SPEED * dt;
+          p.y += Math.max(-m, Math.min(m, d));
+        }
+      }
+      p.y = Math.max(PH / 2, Math.min(H - PH / 2, p.y));
+    }
+  }
+
+  function step(dt) {
+    const b = G.ball;
+    b.px = b.x; b.py = b.y;
+    movePaddles(dt);
+    if (G.state === 'count') {
+      G.cd -= dt;
+      if (G.cd <= 0) { G.state = 'play'; snd(660, .08, 'square', .05); }
+      return;
+    }
+    G.time += dt;
+    setSpeed();
+    let nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+    if (ny < BR) { ny = 2 * BR - ny; b.vy = Math.abs(b.vy); snd(220, .04, 'sine', .05); }
+    else if (ny > H - BR) { ny = 2 * (H - BR) - ny; b.vy = -Math.abs(b.vy); snd(220, .04, 'sine', .05); }
+    let hitSide = -1;
+    if (b.vx < 0) {
+      const face = PX + PW;
+      if (b.x - BR >= face && nx - BR < face) {
+        const t = (b.x - BR - face) / ((b.x - nx) || 1e-9), yc = b.y + (ny - b.y) * t;
+        if (Math.abs(yc - G.p[0].y) <= PH / 2 + BR * .6) { nx = face + BR; hitSide = 0; }
+      }
+    } else {
+      const face = W - PX - PW;
+      if (b.x + BR <= face && nx + BR > face) {
+        const t = (face - b.x - BR) / ((nx - b.x) || 1e-9), yc = b.y + (ny - b.y) * t;
+        if (Math.abs(yc - G.p[1].y) <= PH / 2 + BR * .6) { nx = face - BR; hitSide = 1; }
+      }
+    }
+    b.x = nx; b.y = ny;
+    if (hitSide >= 0) hit(hitSide);
+    if (b.x < -BR * 2) point(1);
+    else if (b.x > W + BR * 2) point(0);
+  }
+
+  function finish(winner) {
+    G.over = true; G.state = 'over';
+    const [a, c] = G.s;
+    let title, emoji = '';
+    if (winner == null) title = a === c ? 'Ничья' : 'Игра окончена';
+    else if (G.mode === 'bot') title = winner === 0 ? 'Ты победил! 🎉' : 'Победил бот 🤖';
+    else title = 'Победил игрок ' + (winner + 1) + '! 🎉';
+    const mm = Math.floor(G.time / 60), ss = String(Math.floor(G.time % 60)).padStart(2, '0');
+    showOv(title,
+      'Счёт ' + a + ' : ' + c + ' · Самый длинный розыгрыш: ' + G.maxRally + ' · Время: ' + mm + ':' + ss,
+      [['Ещё раз', () => { newGame(); }], ['В меню', toMenu, 'alt']]);
+    if (winner != null) snd(784, .35, 'triangle', .08);
+  }
+
+  function showOv(title, sub, btns) {
+    ov.innerHTML = '';
+    const h = document.createElement('h2'); h.textContent = title; ov.appendChild(h);
+    if (sub) { const p = document.createElement('p'); p.textContent = sub; ov.appendChild(p); }
+    const row = document.createElement('div'); row.className = 'btns';
+    btns.forEach(([t, f, cls]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      if (cls) b.className = cls;
+      b.addEventListener('click', f); row.appendChild(b);
+    });
+    ov.appendChild(row); ov.hidden = false;
+  }
+
+  function setPause(v) {
+    if (!G || G.over) return;
+    G.paused = v;
+    $('pauseBtn').textContent = v ? '▶ Продолжить' : '⏸ Пауза';
+    if (v) showOv('Пауза', 'Счёт ' + G.s[0] + ' : ' + G.s[1], [['Продолжить', () => setPause(false)], ['Закончить игру', () => finish(null), 'alt']]);
+    else ov.hidden = true;
+  }
+
+  function startGame() {
+    save();
+    $('menu').hidden = true; $('game').hidden = false;
+    resize(); newGame();
+    snd(440, .05, 'sine', .03);
+  }
+  function toMenu() {
+    G = null;
+    $('game').hidden = true; $('menu').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Отрисовка кадра ---------- */
+  function render(alpha, fdt, now) {
+    const th = TH[cfg.theme], S = cv.width / W, c = ctx;
+    c.setTransform(S, 0, 0, S, 0, 0);
+    drawField(c, th);
+
+    // счёт
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < 2; i++) {
+      G.pulse[i] = Math.max(0, G.pulse[i] - fdt * 2.2);
+      c.globalAlpha = .38; c.fillStyle = i === 0 ? cfg.c1 : cfg.c2;
+      c.font = '800 ' + Math.round(84 + 36 * G.pulse[i]) + 'px system-ui,Arial,sans-serif';
+      if (th.glow) { c.shadowColor = c.fillStyle; c.shadowBlur = 18; }
+      c.fillText(String(G.s[i]), W / 2 + (i === 0 ? -110 : 110), 82);
+      c.shadowBlur = 0;
+    }
+    c.globalAlpha = 1;
+    c.font = '600 14px system-ui,Arial,sans-serif'; c.fillStyle = th.text;
+    const n1 = G.mode === 'bot' ? 'Ты' : 'Игрок 1';
+    const n2 = G.mode === 'bot' ? 'Бот (' + DIFF[G.diff].name + ')' : 'Игрок 2';
+    c.globalAlpha = .75;
+    c.fillText(n1, W / 2 - 110, 142); c.fillText(n2, W / 2 + 110, 142);
+    c.fillText(G.goal > 0 ? 'Играем до ' + G.goal : 'Без лимита — до выхода', W / 2, H - 14);
+    c.globalAlpha = 1;
+
+    // плиты
+    for (let i = 0; i < 2; i++) {
+      const p = G.p[i];
+      p.kick = Math.max(0, p.kick - fdt * 5);
+      const y = p.py + (p.y - p.py) * alpha;
+      drawPaddle(c, th, i === 0 ? PX : W - PX - PW, y, i === 0 ? cfg.c1 : cfg.c2, p.kick);
+    }
+
+    // мяч
+    const b = G.ball;
+    const bx = G.state === 'count' ? b.x : b.px + (b.x - b.px) * alpha;
+    const by = G.state === 'count' ? b.y : b.py + (b.y - b.py) * alpha;
+    if (G.state === 'play') G.trail.push({ x: bx, y: by, t: now });
+    while (G.trail.length && now - G.trail[0].t > .2) G.trail.shift();
+    c.fillStyle = cfg.ball;
+    for (const q of G.trail) {
+      const k = 1 - (now - q.t) / .2;
+      c.globalAlpha = k * .35;
+      c.beginPath(); c.arc(q.x, q.y, BR * k, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+    drawBall(c, th, bx, by, cfg.ball);
+
+    // частицы
+    for (let i = G.parts.length - 1; i >= 0; i--) {
+      const q = G.parts[i];
+      q.life -= fdt;
+      if (q.life <= 0) { G.parts.splice(i, 1); continue; }
+      q.x += q.vx * fdt; q.y += q.vy * fdt; q.vx *= .96; q.vy *= .96;
+      c.globalAlpha = Math.max(0, q.life / q.max); c.fillStyle = q.col;
+      c.fillRect(q.x - 2, q.y - 2, 4, 4);
+    }
+    c.globalAlpha = 1;
+
+    // отсчёт и подсказка
+    if (G.state === 'count' && !G.over) {
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = cfg.ball;
+      if (th.glow) { c.shadowColor = cfg.ball; c.shadowBlur = 20; }
+      c.font = '800 70px system-ui,Arial,sans-serif';
+      c.fillText(G.first ? String(Math.max(1, Math.ceil(G.cd))) : (G.cd > .35 ? 'Приготовься' : 'Старт!'), W / 2, H / 2 - 60);
+      c.shadowBlur = 0;
+      if (G.first) {
+        c.font = '600 15px system-ui,Arial,sans-serif'; c.fillStyle = th.text;
+        c.fillText(G.mode === 'bot' ? 'W / S, ↑ / ↓, мышь или палец' : 'Игрок 1: W / S   ·   Игрок 2: ↑ / ↓   ·   на телефоне — своя половина экрана', W / 2, H - 42);
+      }
+    }
+
+    // верхняя панель
+    const txt = '⚡ Скорость ×' + (targetSpeed() / BASE_SPEED).toFixed(2) + '   ·   Розыгрыш: ' + G.rally;
+    if (txt !== G.lastInfo) { G.lastInfo = txt; $('info').textContent = txt; }
+  }
+
+  /* ---------- Главный цикл ---------- */
+  let last = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const t = ts / 1000, fdt = Math.min(.1, t - last || .016); last = t;
+    if ($('game').hidden) { drawPreview(t); return; }
+    if (!G) return;
+    if (!G.paused && !G.over) {
+      G.acc += fdt;
+      while (G.acc >= STEP && !G.over) { step(STEP); G.acc -= STEP; }
+    }
+    render(G.paused || G.over ? 1 : G.acc / STEP, G.paused ? 0 : fdt, t);
+  }
+
+  /* ---------- Управление ---------- */
+  window.addEventListener('keydown', e => {
+    if ($('game').hidden) {
+      if (e.code === 'Enter' && !(e.target && e.target.tagName === 'INPUT')) startGame();
+      return;
+    }
+    if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.code === 'Space' || e.code === 'Escape' || e.code === 'KeyP') {
+      if (!e.repeat && G && !G.over) setPause(!G.paused);
+      return;
+    }
+    K[e.code] = true;
+  });
+  window.addEventListener('keyup', e => { K[e.code] = false; });
+  window.addEventListener('blur', () => { for (const k in K) K[k] = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) setPause(true); });
+
+  function ptr(e) {
+    if (!G || G.over || G.paused) return;
+    if (e.pointerType === 'mouse' && G.mode === '2p' && !(e.buttons & 1)) return;
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+    const side = G.mode === 'bot' ? 0 : (x < W / 2 ? 0 : 1);
+    G.tgt[side] = Math.max(PH / 2, Math.min(H - PH / 2, y));
+  }
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptr(e); });
+  cv.addEventListener('pointermove', ptr);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  $('startBtn').addEventListener('click', startGame);
+  $('pauseBtn').addEventListener('click', () => { if (G && !G.over) setPause(!G.paused); });
+  $('exitBtn').addEventListener('click', () => { if (G && !G.over) finish(null); else toMenu(); });
+  $('soundBtn').addEventListener('click', () => { cfg.sound = !cfg.sound; save(); syncMenu(); });
+  const de = document.documentElement;
+  if (!(de.requestFullscreen || de.webkitRequestFullscreen)) $('fsBtn').hidden = true;
+  $('fsBtn').addEventListener('click', () => {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+    } catch (e) {}
+    setTimeout(resize, 250);
+  });
+
+  syncMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
